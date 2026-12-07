@@ -1,0 +1,101 @@
+:root {
+	--panel-bg: rgb(255 255 255 / 0.92);
+	--text: #1d2733;
+	--muted: #5b6876;
+	--line: #d5dde5;
+	--error: #b3261e;
+	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
+	   browser's zoom and the system's text size apply. Don't make sizes outside these. */
+	--fs-title: 1.375rem;    /* 22px */
+	--fs-heading: 1.125rem;  /* 18px */
+	--fs-body: 1rem;         /* 16px */
+	--fs-label: 0.875rem;    /* 14px */
+	--fs-caption: 0.8125rem; /* 13px */
+	--fs-min: 0.75rem;       /* 12px: the credits line only */
+	--lh-title: 1.4;
+	--lh-body: 1.7;
+	--lh-label: 1.4;
+	--lh-caption: 1.6;
+	font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+	color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--panel-bg: rgb(22 28 36 / 0.9);
+		--text: #e8edf2;
+		--muted: #a3afbc;
+		--line: #3a4654;
+		--error: #ffb4ab;
+	}
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+}
+
+canvas { display: block; }
+
+#panel {
+	position: fixed;
+	top: 12px;
+	left: 12px;
+	width: 300px;
+	padding: 12px 16px;
+	background: var(--panel-bg);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+
+#panel h1 {
+	margin: 0 0 4px;
+	font-size: var(--fs-heading);
+	line-height: var(--lh-title);
+}
+
+#panel p { margin: 4px 0; }
+
+#panel dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0 8px;
+	margin: 8px 0;
+	font-size: var(--fs-label);
+	line-height: var(--lh-label);
+}
+
+#panel dt { font-weight: bold; }
+#panel dd { margin: 0; }
+
+.note {
+	font-size: var(--fs-caption);
+	line-height: var(--lh-caption);
+	color: var(--muted);
+}
+
+.error {
+	font-size: var(--fs-label);
+	line-height: var(--lh-label);
+	color: var(--error);
+	white-space: pre-line;
+}
+
+#attribution {
+	position: fixed;
+	right: 8px;
+	bottom: 4px;
+	font-size: var(--fs-min);
+	line-height: var(--lh-label);
+	color: #1d2733;
+	background: rgb(255 255 255 / 0.75);
+	padding: 2px 6px;
+	border-radius: 4px;
+}
+
+#attribution a { color: inherit; }

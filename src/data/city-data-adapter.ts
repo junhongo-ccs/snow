@@ -1,0 +1,184 @@
+import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { TilesRenderer } from '3d-tiles-renderer/three';
+import { GLTFExtensionsPlugin } from '3d-tiles-renderer/three/plugins';
+import type { Coordinates } from './coordinates';
+import type { Site } from './site';
+import { createTerrain, maskTo, type BaseMapKey } from './terrain';
+import { TextureDownscalePlugin } from './texture-downscale-plugin';
+
+// M01 CityDataAdapter: the site's ground (GSI 1 m DEM with a map over it) and its PLATEAU
+// buildings, placed in the scene's frame, loaded only within the site's area. It knows nothing
+// of snow; the snow modules read the ground from it (groundHeightAt) and draw over it.
+
+export type View = { camera: THREE.Camera, width: number, height: number };
+export type CacheBudget = 'desktop' | 'headset';
+export type LoadStatus = {
+	progress: number, // 0..1 over every tileset
+	settled: boolean, // nothing waiting, downloading or parsing
+	failed: number, // tiles that failed to load
+	refused: number, // tiles refused for want of memory (the cache is full)
+	memoryMB: number, // in the shared tile cache
+	errors: string[], // whole tilesets that failed, for the screen
+};
+
+// All tilesets share the library's LRU cache. A full cache refuses new tiles, which then stay
+// missing (on the Quest, "loading" never ends), so keep it as large as the device allows.
+// From naisui-3d (main.ts): desktop 0.75–1 GB, a headset 0.4–0.6 GB.
+const CACHE: Record<CacheBudget, { min: number, max: number }> = {
+	desktop: { min: 0.75 * 2 ** 30, max: 1 * 2 ** 30 },
+	headset: { min: 0.4 * 2 ** 30, max: 0.6 * 2 ** 30 },
+};
+
+// How fine to load, as the screen error in pixels a tile may show before its children replace
+// it (smaller is finer and heavier). naisui-3d's values: the ground 12, the buildings 8.
+const GROUND_DETAIL = 12;
+const BUILDING_DETAIL = 8;
+
+// PLATEAU b3dm tiles are Draco-compressed glTF with CESIUM_RTC centers.
+const dracoLoader = new DRACOLoader().setDecoderPath( 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/' );
+
+// /plateau's look in naisui-3d: one gray, faces flat so roofs and walls read by the light alone.
+const plainBuilding = new THREE.MeshLambertMaterial( { color: '#b4b9c4', flatShading: true } );
+
+export function createCityData( { site, coords, baseMap, plainBuildings, textureSize }: {
+	site: Site,
+	coords: Coordinates,
+	baseMap: BaseMapKey,
+	plainBuildings: boolean,
+	textureSize: number, // px: the textured buildings' largest texture side (texture-downscale-plugin.ts)
+} ) {
+
+	const errors: string[] = [];
+
+	function watchRootFailure( tiles: TilesRenderer, what: string ) {
+
+		tiles.addEventListener( 'load-error', ( e: { tile: unknown, error?: Error } ) => {
+
+			if ( e.tile === null ) errors.push( `${ what }を読み込めませんでした（${ e.error?.message ?? '原因不明' }）` );
+
+		} );
+
+	}
+
+	const terrain = createTerrain( site.geoidHeight, baseMap, coords.loadArea() );
+	terrain.errorTarget = GROUND_DETAIL;
+	watchRootFailure( terrain, '地形' );
+
+	const buildings = new TilesRenderer( plainBuildings ? site.buildings.plain : site.buildings.textured );
+	buildings.registerPlugin( new GLTFExtensionsPlugin( { rtc: true, dracoLoader } ) );
+	if ( ! plainBuildings ) buildings.registerPlugin( new TextureDownscalePlugin( { maxSize: textureSize } ) );
+	maskTo( buildings, coords.loadArea() );
+	buildings.errorTarget = BUILDING_DETAIL;
+	watchRootFailure( buildings, '建物' );
+	if ( plainBuildings ) {
+
+		buildings.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
+
+			if ( ( obj as THREE.Mesh ).isMesh ) ( obj as THREE.Mesh ).material = plainBuilding;
+
+		} ) );
+
+	}
+
+	const all = [ terrain, buildings ];
+	for ( const t of all ) coords.world.add( t.group );
+
+	function setCacheBudget( budget: CacheBudget ) {
+
+		for ( const t of all ) {
+
+			t.lruCache.minBytesSize = CACHE[ budget ].min;
+			t.lruCache.maxBytesSize = CACHE[ budget ].max;
+
+		}
+
+	}
+
+	setCacheBudget( 'desktop' );
+
+	// Load for these views this frame: the camera on screen, the headset in VR, or also the VR
+	// start point ahead of entering. Each view's resolution sets how fine the tiles load.
+	function update( views: View[] ) {
+
+		for ( const t of all ) {
+
+			if ( t.cameras.length !== views.length || ! views.every( v => t.hasCamera( v.camera ) ) ) {
+
+				t.cameras.slice().forEach( c => t.deleteCamera( c ) );
+				views.forEach( v => t.setCamera( v.camera ) );
+
+			}
+
+			for ( const v of views ) t.setResolution( v.camera, v.width, v.height );
+			t.update();
+
+		}
+
+	}
+
+	function status(): LoadStatus {
+
+		const stats = all.map( statsOf );
+		return {
+			progress: all.reduce( ( p, t ) => p + t.loadProgress, 0 ) / all.length,
+			settled: stats.every( s => s.queued + s.downloading + s.parsing === 0 ) && all.every( t => t.root !== null || errors.length > 0 ),
+			failed: stats.reduce( ( n, s ) => n + s.failed, 0 ),
+			refused: stats.reduce( ( n, s ) => n + s.refused, 0 ),
+			// One cache for all tilesets, so any of them reports the whole.
+			memoryMB: Math.round( ( terrain.lruCache as unknown as { cachedBytes: number } ).cachedBytes / 1e6 ),
+			errors,
+		};
+
+	}
+
+	// Height of the ground (not roofs) under a point, in scene meters, or null where the terrain
+	// isn't loaded. The terrain's meshes are flat and lifted on the GPU; only the plugin's raycast,
+	// reached through the group, applies the elevation. It costs several ms a ray: call it a few
+	// times a second at most.
+	const down = new THREE.Raycaster( new THREE.Vector3(), new THREE.Vector3( 0, - 1, 0 ) );
+	function groundHeightAt( x: number, z: number ): number | null {
+
+		down.ray.origin.set( x, 5000, z );
+		return down.intersectObject( terrain.group, true )[ 0 ]?.point.y ?? null;
+
+	}
+
+	// What to raycast for the ground and roofs together (the street view and VR feet, later):
+	// the terrain through its group, the buildings in view through their meshes (the group's own
+	// raycast walks every cached tile).
+	function solidTargets(): THREE.Object3D[] {
+
+		return [ terrain.group, ...( buildings.group.visible ? buildings.group.children : [] ) ];
+
+	}
+
+	function setBuildingsVisible( on: boolean ) {
+
+		buildings.group.visible = on;
+
+	}
+
+	function dispose() {
+
+		for ( const t of all ) {
+
+			coords.world.remove( t.group );
+			t.dispose();
+
+		}
+
+	}
+
+	return { terrain, buildings, update, status, setCacheBudget, groundHeightAt, solidTargets, setBuildingsVisible, dispose };
+
+}
+
+export type CityData = ReturnType<typeof createCityData>;
+
+// Counters the renderer keeps (not in its type declarations).
+function statsOf( tiles: TilesRenderer ) {
+
+	return ( tiles as unknown as { stats: Record<'queued' | 'downloading' | 'parsing' | 'failed' | 'refused', number> } ).stats;
+
+}

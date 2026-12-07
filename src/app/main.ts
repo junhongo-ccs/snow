@@ -1,0 +1,206 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SHIBUYA } from '../data/site';
+import { createCoordinates } from '../data/coordinates';
+import { createCityData, type View } from '../data/city-data-adapter';
+import { BASE_MAPS, type BaseMapKey } from '../data/terrain';
+import { initXREntry, type Pose } from '../xr/xr-entry';
+import './style.css';
+
+// M01: 渋谷 without snow, on a PC and in a Quest's browser. The page wires the parts together;
+// what to load is M01's (src/data), the way into VR is src/xr.
+//   ?base=photo|pale|std  the map over the ground (default: the aerial photo)
+//   ?bldg=plain           untextured LOD2 buildings, to compare their weight (Gate G1)
+//   ?tex=<px>             the textured buildings' largest texture side (default 1024; the data's
+//                         own is 4096, which doesn't fit in memory)
+
+const params = new URLSearchParams( location.search );
+const $ = <T extends HTMLElement>( sel: string ) => document.querySelector( sel ) as T;
+const site = SHIBUYA;
+const askedBase = params.get( 'base' );
+const baseMap: BaseMapKey = askedBase && askedBase in BASE_MAPS ? askedBase as BaseMapKey : 'photo';
+const plainBuildings = params.get( 'bldg' ) === 'plain';
+const DEFAULT_TEXTURE_SIZE = 1024;
+const textureSize = Number( params.get( 'tex' ) ) > 0 ? Number( params.get( 'tex' ) ) : DEFAULT_TEXTURE_SIZE;
+
+// ─── renderer / scene ───────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
+renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
+renderer.setSize( window.innerWidth, window.innerHeight );
+renderer.xr.enabled = true;
+document.body.appendChild( renderer.domElement );
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color( '#cfe3f2' );
+scene.add( new THREE.HemisphereLight( '#ffffff', '#8a8f7a', 2.2 ) );
+const sun = new THREE.DirectionalLight( '#ffffff', 1.6 );
+sun.position.set( 0.6, 1, 0.3 );
+scene.add( sun );
+
+const coords = createCoordinates( site );
+scene.add( coords.world );
+renderer.clippingPlanes = coords.clipPlanes;
+
+const camera = new THREE.PerspectiveCamera( 55, window.innerWidth / window.innerHeight, 0.1, 2e6 );
+const rig = new THREE.Group();
+rig.add( camera );
+scene.add( rig );
+
+// ─── the city (M01) ─────────────────────────────────────────────────────────
+const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize } );
+
+// ─── the view from above (PC) ───────────────────────────────────────────────
+const controls = new OrbitControls( camera, renderer.domElement );
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 20;
+controls.maxDistance = coords.extent * 2;
+controls.screenSpacePanning = false;
+
+// Over the crossing from the north-west, looking down toward the station's towers. (From the
+// south-east, Shibuya Scramble Square, 230 m, stands in front of the crossing and hides it.)
+camera.position.set( - 230, 190, - 250 );
+controls.target.set( 0, 0, 0 );
+controls.update();
+
+// Keep the point looked at within the bounds (dragging could slide it off to where nothing is
+// shown); the camera moves with it, so the view keeps its angle.
+const outside = new THREE.Vector3();
+function keepInBounds() {
+
+	outside.copy( controls.target ).clamp( coords.bounds.min, coords.bounds.max ).sub( controls.target );
+	if ( outside.lengthSq() === 0 ) return;
+	controls.target.add( outside );
+	camera.position.add( outside );
+
+}
+
+// Keep the camera above the ground. The ground under it is looked up a few times a second, the
+// terrain's raycast being heavy.
+const CAMERA_CLEARANCE = 2; // m
+let groundUnderCamera = - Infinity;
+let sinceGroundCheck = Infinity;
+function keepAboveGround( dt: number ) {
+
+	sinceGroundCheck += dt;
+	if ( sinceGroundCheck >= 0.2 ) {
+
+		sinceGroundCheck = 0;
+		groundUnderCamera = city.groundHeightAt( camera.position.x, camera.position.z ) ?? - Infinity;
+
+	}
+
+	camera.position.y = Math.max( camera.position.y, groundUnderCamera + CAMERA_CLEARANCE );
+
+}
+
+// ─── VR ─────────────────────────────────────────────────────────────────────
+function vrStartPose(): Pose {
+
+	const { at, elevation, facing } = site.vrStart;
+	const position = coords.toLocal( at[ 0 ], at[ 1 ], elevation );
+	const toward = coords.toLocal( facing[ 0 ], facing[ 1 ], elevation ).sub( position );
+	// The rig looks along -z (north) at yaw 0, and turns counterclockwise seen from above.
+	return { position, yaw: Math.atan2( - toward.x, - toward.z ) };
+
+}
+
+// Where VR can be entered (a headset's browser), the tiles get the headset's memory budget, and
+// the VR start point is loaded beforehand too, so the street isn't coarse on stepping in.
+let vrCapable = false;
+initXREntry( {
+	renderer, camera, rig, controls, startPose: vrStartPose,
+	onSupported: () => {
+
+		vrCapable = true;
+		city.setCacheBudget( 'headset' );
+		$( '#vr-hint' ).hidden = false;
+
+	},
+} );
+
+// The headset's view at the start point, roughly: eye height, field of view, resolution.
+const XR_RESOLUTION = 1800; // px per eye, for picking the tiles' detail in VR
+const EYE_HEIGHT = 1.6; // m
+const startEye = new THREE.PerspectiveCamera( 100, 1, 0.1, 2e6 );
+{
+
+	const pose = vrStartPose();
+	startEye.position.copy( pose.position ).setY( pose.position.y + EYE_HEIGHT );
+	startEye.rotation.set( 0, pose.yaw, 0 );
+	startEye.updateMatrixWorld();
+
+}
+
+// ─── status on screen ───────────────────────────────────────────────────────
+// F01: say how loading goes, and say so when something fails, rather than leave the view blank.
+let sinceStatus = Infinity;
+function updateStatus( dt: number ) {
+
+	sinceStatus += dt;
+	if ( sinceStatus < 0.25 ) return;
+	sinceStatus = 0;
+	const s = city.status();
+	$( '#status-load' ).textContent = s.settled ? '読み込み完了' : `読み込み中 ${ Math.round( s.progress * 100 )}%`;
+	$( '#status-detail' ).textContent = `失敗 ${ s.failed }・メモリ不足で断った ${ s.refused }・メモリ ${ s.memoryMB } MB`;
+	const errorBox = $( '#status-errors' );
+	errorBox.hidden = s.errors.length === 0;
+	errorBox.textContent = s.errors.join( '\n' );
+
+}
+
+$( '#bldg-kind' ).textContent = plainBuildings ? 'LOD2（テクスチャなし）' : `LOD2（テクスチャ ${ textureSize }px まで）`;
+$( '#base-kind' ).textContent = BASE_MAPS[ baseMap ].label;
+
+window.addEventListener( 'resize', () => {
+
+	camera.aspect = window.innerWidth / window.innerHeight;
+	camera.updateProjectionMatrix();
+	renderer.setSize( window.innerWidth, window.innerHeight );
+
+} );
+
+// Handles for poking at the scene from the dev-tools console.
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city } } );
+
+// ─── loop ───────────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+const drawingBuffer = new THREE.Vector2();
+
+renderer.setAnimationLoop( () => {
+
+	const dt = Math.min( clock.getDelta(), 0.1 );
+	const xr = renderer.xr;
+	if ( ! xr.isPresenting ) {
+
+		controls.update();
+		keepInBounds();
+		keepAboveGround( dt );
+
+	}
+
+	scene.updateMatrixWorld();
+	const views: View[] = [];
+	if ( xr.isPresenting ) {
+
+		// The XR camera holds the head pose relative to the rig and has no parent, so its world
+		// matrix would be near the origin and the tiles would load for the wrong place. Put it in
+		// the world through the rig.
+		const head = xr.getCamera();
+		head.matrixWorld.multiplyMatrices( rig.matrixWorld, head.matrix );
+		head.matrixWorldInverse.copy( head.matrixWorld ).invert();
+		views.push( { camera: head, width: XR_RESOLUTION, height: XR_RESOLUTION } );
+
+	} else {
+
+		renderer.getDrawingBufferSize( drawingBuffer );
+		views.push( { camera, width: drawingBuffer.x, height: drawingBuffer.y } );
+		if ( vrCapable ) views.push( { camera: startEye, width: XR_RESOLUTION, height: XR_RESOLUTION } );
+
+	}
+
+	city.update( views );
+	updateStatus( dt );
+	renderer.render( scene, camera );
+
+} );

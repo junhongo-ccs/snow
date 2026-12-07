@@ -1,0 +1,42 @@
+// The place this build shows: 渋谷スクランブル交差点 and its surroundings.
+// Heights: `groundElevation` is above the geoid (as GSI gives it); PLATEAU's tiles are above the
+// ellipsoid, so the geoid height is added wherever the two meet (see coordinates.ts, terrain.ts).
+
+export type Site = {
+	name: string,
+	// The scene's origin: x = east, y = up, z = south (meters), y = 0 on the ground here.
+	center: { lat: number, lon: number },
+	groundElevation: number, // m above the geoid at the center
+	geoidHeight: number, // m, ellipsoid minus geoid at the center
+	// The part shown and loaded: [west, south, east, north] in degrees.
+	area: [ number, number, number, number ],
+	// PLATEAU building tilesets (LOD2). ?bldg=plain picks the untextured one, to compare their
+	// weight on the Quest (Gate G1).
+	buildings: { textured: string, plain: string },
+	// Where VR starts: a point on the street and a point to face ([lat, lon]), with the street's
+	// elevation above the geoid. From the street, not a building's point, so the user isn't
+	// placed inside walls.
+	vrStart: { at: [ number, number ], elevation: number, facing: [ number, number ] },
+};
+
+// PLATEAU data catalog (https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets), 渋谷区
+// 13113, 2025. The URLs change when the catalog gets a new year's data: look them up there again.
+const PLATEAU = 'https://assets.cms.plateau.reearth.io/assets';
+
+export const SHIBUYA: Site = {
+	name: '渋谷スクランブル交差点',
+	center: { lat: 35.6595, lon: 139.7005 },
+	// GSI elevation API at the center: 15.2 m, from the 1 m laser survey (2026-12-07).
+	groundElevation: 15.2,
+	// GSI geoid API (geoidcalc) at the center: 36.8772 m (2026-12-07).
+	geoidHeight: 36.8772,
+	// About 800 m square around the crossing (±400 m). Narrow it if the Quest can't hold the
+	// buildings (Gate G1).
+	area: [ 139.6961, 35.6559, 139.7049, 35.6631 ],
+	buildings: {
+		textured: `${ PLATEAU }/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json`,
+		plain: `${ PLATEAU }/4c/92c509-8082-47cb-9c0c-cab712d49dbd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2_no_texture/tileset.json`,
+	},
+	// The middle of the crossing, looking north-west toward Center-gai.
+	vrStart: { at: [ 35.6595, 139.7005 ], elevation: 15.2, facing: [ 35.6601, 139.6999 ] },
+};
