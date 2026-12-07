@@ -71,15 +71,30 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	maskTo( buildings, coords.loadArea() );
 	buildings.errorTarget = BUILDING_DETAIL;
 	watchRootFailure( buildings, '建物' );
-	if ( plainBuildings ) {
+	buildings.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
 
-		buildings.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
+		const mesh = obj as THREE.Mesh;
+		if ( ! mesh.isMesh ) return;
+		if ( plainBuildings ) {
 
-			if ( ( obj as THREE.Mesh ).isMesh ) ( obj as THREE.Mesh ).material = plainBuilding;
+			mesh.material = plainBuilding;
+			return;
 
-		} ) );
+		}
 
-	}
+		// PLATEAU 渋谷区 2025's textured materials come half metal (metalness 0.5, roughness 0.3).
+		// A metal shows what it reflects, and with no environment map here it reflects nothing:
+		// the walls drew at about half their brightness, near black (seen on the Quest,
+		// 2026-12-07). Walls are matte stone and glass seen in daylight, so draw them as such.
+		const material = mesh.material as THREE.MeshStandardMaterial;
+		if ( material.isMeshStandardMaterial ) {
+
+			material.metalness = 0;
+			material.roughness = 1;
+
+		}
+
+	} ) );
 
 	const all = [ terrain, buildings ];
 	for ( const t of all ) coords.world.add( t.group );
