@@ -29,6 +29,9 @@ export type SnowSurface = {
 	targetDepthMeters(): number,
 	currentDepthMeters(): number, // the snow's height now (M10 stands the user on it)
 	update( dt: number ): void, // call after the tiles' update, just before rendering
+	// How white the snow makes what it covers now (0..1, full by COVER_DEPTH) and its color, for
+	// other surfaces that take snow (roof-snow.ts). Shared uniforms: read, don't write.
+	uniforms: { snowCover: { value: number }, snowColor: { value: THREE.Color } },
 };
 
 export const MAX_DEPTH = 3; // m (spec F02: 0–300 cm)
@@ -183,6 +186,7 @@ export function createSnowSurface( { terrain, method, scene }: {
 
 	return {
 		method,
+		uniforms,
 		setTargetDepthMeters( depth ) {
 
 			target = clampDepth( depth );
