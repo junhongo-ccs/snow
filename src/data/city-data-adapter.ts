@@ -117,8 +117,9 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	const BRIDGE_TEXTURE = 256;
 	const bridges = structures( site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
 	// (PLATEAU 渋谷区's street furniture, LOD3, lies only along Meiji-dori, 150–200 m east of the
-	// crossing, nothing at the crossing or west of it: left out. Traffic signals at the crossing
-	// come from OpenStreetMap instead, traffic-signals.ts.)
+	// crossing, nothing at the crossing or west of it: left out. Signals placed from
+	// OpenStreetMap were tried and taken out too: a generic shape, standing in the road, facing the
+	// wrong way, looked stuck on (2026-12-07).)
 
 	const all = [ terrain, buildings, bridges ];
 	for ( const t of all ) coords.world.add( t.group );
