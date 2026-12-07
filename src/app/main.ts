@@ -76,7 +76,8 @@ const snowfall = createSnowfall( { scene, groundHeightAt: ( x, z ) => city.groun
 // And on the roofs and bridge decks: whitening, and a slab as thick as the snow on the ground.
 const roofSnow = addRoofSnow( { tiles: city.buildings, snow, toScene: coords.world.matrix } );
 const bridgeSnow = addRoofSnow( { tiles: city.bridges, snow, toScene: coords.world.matrix } );
-const furnitureSnow = addRoofSnow( { tiles: city.furniture, snow, toScene: coords.world.matrix } );
+// On the street furniture the snow is at most a cap: deep slabs on sign tops stood up like flags.
+const furnitureSnow = addRoofSnow( { tiles: city.furniture, snow, toScene: coords.world.matrix, maxThickness: 0.25 } );
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page

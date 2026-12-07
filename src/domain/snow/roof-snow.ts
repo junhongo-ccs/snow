@@ -36,8 +36,11 @@ const PROBE = 0.05; // m outside the edge's middle
 const SAME_HEIGHT = 0.3; // m: a roof this little lower, or higher, counts as covering the edge
 const CELL = 2; // m: grid cells for finding the roof triangles near a point
 
-export function addRoofSnow( { tiles, snow, toScene }: {
+export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: {
 	tiles: TilesRenderer, // buildings, or bridges: anything with faces that look up
+	// m: the slabs grow with the snow up to this. Thin things (sign tops, poles) can't hold a deep
+	// slab: at the ground's depth the street furniture's slabs stood up like flags (2026-12-07).
+	maxThickness?: number,
 	snow: SnowSurface,
 	toScene: THREE.Matrix4, // the tiles' frame (ECEF) to the scene's (coordinates.ts, world.matrix)
 } ) {
@@ -75,7 +78,7 @@ export function addRoofSnow( { tiles, snow, toScene }: {
 	const slabMaterial = new THREE.MeshLambertMaterial( { color: SNOW_COLOR } );
 	slabMaterial.onBeforeCompile = shader => {
 
-		shader.uniforms.snowLift = snow.uniforms.snowLift;
+		shader.uniforms.snowLift = slabLift;
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', '#include <common>\nattribute float aTop;\nuniform float snowLift;' )
 			.replace( '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize( transpose( mat3( modelMatrix ) ) * vec3( 0.0, 1.0, 0.0 ) ) * snowLift * aTop;' );
@@ -83,6 +86,8 @@ export function addRoofSnow( { tiles, snow, toScene }: {
 	};
 	slabMaterial.customProgramCacheKey = () => 'roof-snow-slab';
 	slabMaterial.visible = false;
+	// The slabs' thickness: the snow's depth, up to maxThickness.
+	const slabLift = { value: 0 };
 
 	const toMesh = new THREE.Matrix4();
 	const toMeshNormal = new THREE.Matrix3();
@@ -293,6 +298,7 @@ export function addRoofSnow( { tiles, snow, toScene }: {
 	function update() {
 
 		slabMaterial.visible = snow.currentDepthMeters() >= MIN_VISIBLE;
+		slabLift.value = Math.min( snow.currentDepthMeters(), maxThickness );
 
 	}
 
