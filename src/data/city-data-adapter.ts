@@ -187,7 +187,16 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 		const stats = all.map( statsOf );
 		return {
-			progress: all.reduce( ( p, t ) => p + t.loadProgress, 0 ) / all.length,
+			// Tiles loaded against tiles loaded or on their way, over every tileset. The renderer's own
+			// loadProgress counts only what has been asked for so far, and read near 1 within seconds
+			// of opening, when only the first, coarse tiles were in (2026-12-07).
+			progress: ( () => {
+
+				const loaded = stats.reduce( ( n, s ) => n + s.loaded, 0 );
+				const coming = stats.reduce( ( n, s ) => n + s.queued + s.downloading + s.parsing, 0 );
+				return loaded + coming === 0 ? 0 : loaded / ( loaded + coming );
+
+			} )(),
 			settled: stats.every( s => s.queued + s.downloading + s.parsing === 0 ) && all.every( t => t.root !== null || errors.length > 0 ),
 			failed: stats.reduce( ( n, s ) => n + s.failed, 0 ),
 			refused: stats.reduce( ( n, s ) => n + s.refused, 0 ),
@@ -267,6 +276,6 @@ export type CityData = ReturnType<typeof createCityData>;
 // Counters the renderer keeps (not in its type declarations).
 function statsOf( tiles: TilesRenderer ) {
 
-	return ( tiles as unknown as { stats: Record<'queued' | 'downloading' | 'parsing' | 'failed' | 'refused', number> } ).stats;
+	return ( tiles as unknown as { stats: Record<'loaded' | 'queued' | 'downloading' | 'parsing' | 'failed' | 'refused', number> } ).stats;
 
 }

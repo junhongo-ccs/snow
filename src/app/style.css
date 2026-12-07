@@ -171,6 +171,55 @@ canvas { display: block; }
 	white-space: pre-line;
 }
 
+/* The first load (loading-bar.ts): a bar floating at the top middle, fading once done. */
+#loading {
+	position: fixed;
+	top: 16px;
+	left: 50%;
+	transform: translateX( -50% );
+	width: min( 420px, 60vw );
+	padding: 10px 16px 12px;
+	background: var( --panel-bg );
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	box-shadow: 0 4px 16px rgb( 0 0 0 / 0.15 );
+	pointer-events: none;
+	transition: opacity 0.6s ease;
+}
+
+#loading.gone { opacity: 0; }
+
+.loading-label {
+	margin-bottom: 6px;
+	font-size: var( --fs-label );
+	line-height: var( --lh-label );
+	font-weight: bold;
+	text-align: center;
+}
+
+.loading-track {
+	height: 6px;
+	background: var( --line );
+	border-radius: 3px;
+	overflow: hidden;
+}
+
+.loading-fill {
+	height: 100%;
+	background: #1f6fb2;
+	transform: scaleX( 0 );
+	transform-origin: left center;
+	transition: transform 0.25s ease;
+}
+
+/* three.js's VR button, held back until the first load is done (main.ts adds .loaded). */
+body:not( .loaded ) #VRButton { display: none !important; }
+
+.view-control button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
 #attribution {
 	position: fixed;
 	right: 8px;

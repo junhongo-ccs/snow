@@ -43,6 +43,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 	let active = false;
 	let holding = false;
+	let enabled = true; // false while the first tiles load: the view stays put
 	const feet = new THREE.Vector3();
 	let yaw = 0, pitch = 0; // turned left from north; up from level
 	let footing: Footing | null = null;
@@ -226,7 +227,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 	} );
 	canvas.addEventListener( 'pointermove', e => {
 
-		if ( ! active || e.pointerId !== drag?.id || glide ) return;
+		if ( ! active || ! enabled || e.pointerId !== drag?.id || glide ) return;
 		const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
 		drag.x = e.clientX;
 		drag.y = e.clientY;
@@ -240,7 +241,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 		if ( e.pointerId !== drag?.id ) return;
 		const click = drag.moved < 6;
 		drag = null;
-		if ( active && click && ! glide && ! holding ) walkToClick( e );
+		if ( active && enabled && click && ! glide && ! holding ) walkToClick( e );
 
 	} );
 	canvas.addEventListener( 'pointercancel', () => ( drag = null ) );
@@ -250,7 +251,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 		hurry = e.shiftKey;
 		const t = e.target instanceof Element ? e.target : null;
-		if ( ! active || ! KEYS[ e.code ] || t?.closest( 'input, select, textarea' ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		if ( ! active || ! enabled || ! KEYS[ e.code ] || t?.closest( 'input, select, textarea' ) || e.ctrlKey || e.metaKey || e.altKey ) return;
 		keys.add( e.code );
 		e.preventDefault(); // the arrows would scroll or move the slider
 
@@ -268,6 +269,13 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 		leave,
 		standAt,
 		update,
+		// Take input or not (not while the first tiles load).
+		setEnabled( on: boolean ) {
+
+			enabled = on;
+			if ( ! on ) keys.clear();
+
+		},
 		// Hold the feet still (the snow-free comparison is shown).
 		hold( on: boolean ) {
 

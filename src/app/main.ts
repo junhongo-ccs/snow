@@ -13,6 +13,7 @@ import { createScenarioStore, DEPTH_PRESETS_CM, MAX_DEPTH_CM } from '../domain/s
 import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
+import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type SnowfallIntensity } from '../domain/snow/scenario-store';
 import './style.css';
@@ -315,6 +316,21 @@ const startEye = new THREE.PerspectiveCamera( 100, 1, 0.1, 2e6 );
 
 }
 
+// ─── the first load ─────────────────────────────────────────────────────────
+// Until the first tiles are in, the view stays put: no dragging, no street, no VR, so nobody
+// steps onto half-loaded, coarse ground. The snow's controls still work.
+controls.enabled = false;
+street.setEnabled( false );
+viewButton.disabled = true;
+const loadingBar = createLoadingBar( $( '#loading' ), () => {
+
+	if ( ! street.active ) controls.enabled = true;
+	street.setEnabled( true );
+	viewButton.disabled = false;
+	document.body.classList.add( 'loaded' ); // shows the VR button (style.css)
+
+} );
+
 // ─── status on screen ───────────────────────────────────────────────────────
 // F01: say how loading goes, and say so when something fails, rather than leave the view blank.
 let sinceStatus = Infinity;
@@ -324,7 +340,7 @@ function updateStatus( dt: number ) {
 	if ( sinceStatus < 0.25 ) return;
 	sinceStatus = 0;
 	const s = city.status();
-	$( '#status-load' ).textContent = s.settled ? '読み込み完了' : `読み込み中 ${ Math.round( s.progress * 100 )}%`;
+	loadingBar.update( 0.25, s.progress, s.settled );
 	$( '#status-detail' ).textContent = `失敗 ${ s.failed }・メモリ不足で断った ${ s.refused }・メモリ ${ s.memoryMB } MB`;
 	const errorBox = $( '#status-errors' );
 	errorBox.hidden = s.errors.length === 0;

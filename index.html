@@ -25,12 +25,16 @@
 				<dt>建物</dt><dd>PLATEAU 渋谷区 2025 <span id="bldg-kind"></span></dd>
 				<dt>地面</dt><dd>地理院 1m DEM ＋ <span id="base-kind"></span></dd>
 			</dl>
-			<p id="status-load" role="status">読み込み中</p>
 			<p id="status-detail" class="note"></p>
 			<p id="status-errors" class="error" role="alert" hidden></p>
 			<p id="view-hint" class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
 			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で降雪を切り替える</p>
 		</aside>
+
+		<div id="loading" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+			<div class="loading-label">読み込み中 0%（終わるまで視点は固定）</div>
+			<div class="loading-track"><div class="loading-fill"></div></div>
+		</div>
 
 		<footer id="attribution">
 			出典: <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">国土交通省 PLATEAU</a>
