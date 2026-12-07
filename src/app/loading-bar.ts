@@ -14,6 +14,7 @@ export function createLoadingBar( element: HTMLElement, onDone: () => void ) {
 
 	const label = element.querySelector<HTMLElement>( '.loading-label' )!;
 	const fill = element.querySelector<HTMLElement>( '.loading-fill' )!;
+	const note = element.querySelector<HTMLElement>( '.loading-note' )!;
 	let shown = 0; // the share shown, 0..1, never lower than before
 	let settledFor = 0;
 	let done = false;
@@ -36,7 +37,8 @@ export function createLoadingBar( element: HTMLElement, onDone: () => void ) {
 		const percent = Math.round( shown * 100 );
 		fill.style.transform = `scaleX(${ shown })`;
 		element.setAttribute( 'aria-valuenow', String( percent ) );
-		label.textContent = finished ? '読み込み完了' : `読み込み中 ${ percent }%（終わるまで視点は固定）`;
+		label.textContent = finished ? '読み込み完了' : `読み込み中 ${ percent }%`;
+		note.hidden = finished;
 		if ( finished ) {
 
 			done = true;

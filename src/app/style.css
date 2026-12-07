@@ -197,6 +197,14 @@ canvas { display: block; }
 	text-align: center;
 }
 
+.loading-note {
+	margin-top: 6px;
+	font-size: var( --fs-caption );
+	line-height: var( --lh-caption );
+	color: var( --muted );
+	text-align: center;
+}
+
 .loading-track {
 	height: 6px;
 	background: var( --line );
