@@ -9,13 +9,14 @@ import { createSnowSurface, type SnowMethod } from '../domain/snow/snow-surface'
 import { createReporter } from '../diagnostics/report';
 import { createSnowGrounding } from '../domain/snow/snow-grounding';
 import { createXRLocomotion } from '../xr/xr-locomotion';
+import { createScenarioStore, DEPTH_PRESETS_CM, MAX_DEPTH_CM } from '../domain/snow/scenario-store';
+import { createXRSnowControl } from '../xr/xr-snow-control';
 import './style.css';
 
-// 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03). The page wires the
-// parts together: what to load is M01's (src/data), the snow M03's (src/domain/snow), the way
-// into VR src/xr. Until the slider (M02), the snow's depth comes from the URL or the console
-// (app.snow.setTargetDepthMeters).
-//   ?snow=<cm>            the snow's depth, 0–300 (default 0)
+// 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
+// the panel's slider or with A / B in VR (M02). The page wires the parts together: what to load
+// is M01's (src/data), the snow and the scenario src/domain/snow, VR src/xr.
+//   ?snow=<cm>            the snow's depth, 0–300 (default 0); kept up to date as it changes
 //   ?snowMethod=lift|layer how the snow is drawn (snow-surface.ts; Gate G2 compares the two)
 //   ?base=photo|pale|std  the map over the ground (default: the aerial photo)
 //   ?bldg=plain           untextured LOD2 buildings, to compare their weight (Gate G1)
@@ -61,7 +62,23 @@ const city = createCityData( { site, coords, baseMap, plainBuildings, textureSiz
 const snowMethod: SnowMethod = params.get( 'snowMethod' ) === 'lift' ? 'lift' : 'layer';
 // Before the first update, so it sees every terrain tile as it loads.
 const snow = createSnowSurface( { terrain: city.terrain, method: snowMethod, scene } );
-snow.jumpToDepthMeters( ( Number( params.get( 'snow' ) ) || 0 ) / 100 );
+
+// ─── the scenario (M02) ─────────────────────────────────────────────────────
+// The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
+// opens with the URL's depth already in place, not rising to it.
+const store = createScenarioStore( { snowDepthCm: Number( params.get( 'snow' ) ) || 0 } );
+snow.jumpToDepthMeters( store.get().snowDepthCm / 100 );
+store.subscribe( s => snow.setTargetDepthMeters( s.snowDepthCm / 100 ) );
+// The URL says the depth, so a link or a reload opens the same scenario (spec F06: conditions
+// that can be reproduced).
+store.subscribe( s => {
+
+	const url = new URL( location.href );
+	if ( s.snowDepthCm ) url.searchParams.set( 'snow', String( s.snowDepthCm ) );
+	else url.searchParams.delete( 'snow' );
+	history.replaceState( null, '', url );
+
+} );
 
 // ─── the view from above (PC) ───────────────────────────────────────────────
 const controls = new OrbitControls( camera, renderer.domElement );
@@ -141,6 +158,9 @@ initXREntry( {
 const grounding = createSnowGrounding( { city, snow } );
 const locomotion = createXRLocomotion( { renderer, camera, rig, grounding, bounds: coords.bounds, startPose: vrStartPose } );
 
+// The depth in VR: A / B on the right controller, and a card over the left hand (M02).
+const xrSnow = createXRSnowControl( { renderer, rig, store, currentDepthCm: () => snow.currentDepthMeters() * 100 } );
+
 // The headset's view at the start point, roughly: eye height, field of view, resolution.
 const XR_RESOLUTION = 1800; // px per eye, for picking the tiles' detail in VR
 const EYE_HEIGHT = 1.6; // m
@@ -174,6 +194,34 @@ function updateStatus( dt: number ) {
 $( '#bldg-kind' ).textContent = plainBuildings ? 'LOD2（テクスチャなし）' : `LOD2（テクスチャ ${ textureSize }px まで）`;
 $( '#base-kind' ).textContent = BASE_MAPS[ baseMap ].label;
 $( '#snow-method' ).textContent = snowMethod === 'lift' ? '地面を持ち上げる（案A）' : '雪の層を重ねる（案B）';
+
+// The panel's depth slider and presets (M02). They set the store; the label above shows the snow
+// as it moves there.
+{
+
+	const slider = $<HTMLInputElement>( '#snow-slider' );
+	slider.max = String( MAX_DEPTH_CM );
+	const presets = $( '#snow-presets' );
+	const buttons = DEPTH_PRESETS_CM.map( cm => {
+
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.textContent = `${ cm } cm`;
+		button.addEventListener( 'click', () => store.set( { snowDepthCm: cm } ) );
+		presets.append( button );
+		return { cm, button };
+
+	} );
+	slider.addEventListener( 'input', () => store.set( { snowDepthCm: Number( slider.value ) } ) );
+	store.subscribe( s => {
+
+		slider.value = String( s.snowDepthCm );
+		slider.setAttribute( 'aria-valuetext', `${ s.snowDepthCm } cm` );
+		for ( const { cm, button } of buttons ) button.setAttribute( 'aria-pressed', String( cm === s.snowDepthCm ) );
+
+	} );
+
+}
 // F06: the depth on screen at all times, said to be a scenario.
 let shownDepth = -1;
 function updateSnowLabel() {
@@ -194,7 +242,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 // Handles for poking at the scene from the dev-tools console.
-if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding } } );
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store } } );
 
 // Figures for measuring on a Quest, printed by the dev server (src/diagnostics/report.ts).
 const reporter = createReporter( () => {
@@ -225,6 +273,7 @@ renderer.setAnimationLoop( () => {
 	if ( xr.isPresenting ) {
 
 		locomotion.update( dt );
+		xrSnow.update( dt );
 
 	} else {
 

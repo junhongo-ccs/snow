@@ -78,6 +78,50 @@ canvas { display: block; }
 	line-height: var(--lh-body);
 }
 
+.snow-control {
+	margin: 4px 0 8px;
+	font-size: var(--fs-label);
+	line-height: var(--lh-label);
+}
+
+.snow-control label { display: block; }
+
+.snow-control input[type="range"] {
+	width: 100%;
+	margin: 4px 0;
+	accent-color: #1f6fb2;
+}
+
+.presets {
+	display: flex;
+	gap: 6px;
+}
+
+.presets button {
+	flex: 1;
+	min-height: 32px;
+	padding: 4px 0;
+	font: inherit;
+	font-weight: bold;
+	color: var(--text);
+	background: transparent;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.presets button[aria-pressed="true"] {
+	color: #fff;
+	background: #1f6fb2;
+	border-color: #1f6fb2;
+}
+
+.presets button:focus-visible,
+.snow-control input:focus-visible {
+	outline: 2px solid #1f6fb2;
+	outline-offset: 2px;
+}
+
 .note {
 	font-size: var(--fs-caption);
 	line-height: var(--lh-caption);

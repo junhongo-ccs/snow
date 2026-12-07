@@ -1,0 +1,54 @@
+// M02 ScenarioStore: the scenario in one place. The PC's slider and the Quest's buttons change it
+// here (and only here: spec 3.2, the UI doesn't touch the drawing), and what draws it follows it:
+// the snow (M03) takes the depth as its target and moves there smoothly.
+//
+// Only what is in use so far. The spec's other fields (snowfall, clearance, camera mode, quality)
+// come with their modules.
+
+import { MAX_DEPTH } from './snow-surface';
+
+export type Scenario = {
+	snowDepthCm: number, // the target depth, 0..300, whole centimeters
+};
+
+export const MAX_DEPTH_CM = MAX_DEPTH * 100;
+export const DEPTH_PRESETS_CM = [ 0, 50, 150, 300 ]; // spec F02
+
+type Listener = ( scenario: Scenario, previous: Scenario ) => void;
+
+export function createScenarioStore( initial: Partial<Scenario> = {} ) {
+
+	let scenario = normalize( { snowDepthCm: 0, ...initial } );
+	const listeners = new Set<Listener>();
+
+	function normalize( s: Scenario ): Scenario {
+
+		const cm = Number.isFinite( s.snowDepthCm ) ? s.snowDepthCm : 0;
+		return { snowDepthCm: Math.round( Math.min( Math.max( cm, 0 ), MAX_DEPTH_CM ) ) };
+
+	}
+
+	return {
+		get: (): Scenario => scenario,
+		set( change: Partial<Scenario> ) {
+
+			const next = normalize( { ...scenario, ...change } );
+			if ( next.snowDepthCm === scenario.snowDepthCm ) return;
+			const previous = scenario;
+			scenario = next;
+			for ( const listener of listeners ) listener( scenario, previous );
+
+		},
+		// Called now with the current scenario, and on every change after.
+		subscribe( listener: Listener ) {
+
+			listeners.add( listener );
+			listener( scenario, scenario );
+			return () => listeners.delete( listener );
+
+		},
+	};
+
+}
+
+export type ScenarioStore = ReturnType<typeof createScenarioStore>;
