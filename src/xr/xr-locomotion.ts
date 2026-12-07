@@ -1,0 +1,157 @@
+import * as THREE from 'three';
+import type { Footing, SnowGrounding } from '../domain/snow/snow-grounding';
+import type { Pose } from './xr-entry';
+
+// M08: moving about in VR with a Quest's controllers. From naisui-3d (vr.ts, step), without its
+// flood, pins, city list and hand map. The headset pose is applied to `camera` relative to `rig`,
+// so moving and turning move the rig.
+//
+//   left stick     walk the way the head faces (level)
+//   right stick    left / right: a 45° turn per push (spec F03: no smooth turning, which sickens);
+//                  up / down: rise and sink
+//   trigger held   4× speed
+//   Y button       back to where VR started
+//
+// The feet stay on the floor M10 gives: the snow, or a roof. Standing on it, the user goes up and
+// down with it as the snow deepens or melts; risen into the air (right stick), the user stays
+// there until sinking back to it. Movement stops at the bounds, so the user can't drift off the
+// town.
+
+const WALK_SPEED = 5; // m/s at street level. naisui-3d's 15 crosses a city; this walks a crossing.
+const BOOST = 4;
+const DEAD_ZONE = 0.15;
+const MEASURE_INTERVAL = 0.2; // s between raycasts of the ground and roofs under the user
+const ON_FLOOR = 0.05; // m: this close to the floor counts as standing on it
+const STEP_DOWN = 0.5; // m: a standing user follows the floor down by up to this at once
+
+export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, startPose }: {
+	renderer: THREE.WebGLRenderer,
+	camera: THREE.PerspectiveCamera,
+	rig: THREE.Group,
+	grounding: SnowGrounding,
+	bounds: THREE.Box3, // where the rig may go
+	startPose: () => Pose,
+} ) {
+
+	const forward = new THREE.Vector3();
+	const right = new THREE.Vector3();
+	const head = new THREE.Vector3();
+	const wasPressed: Record<string, boolean> = {};
+	let turnLatched = false;
+	let footing: Footing | null = null;
+	let sinceMeasure = Infinity;
+	let standing = true;
+
+	// True on the frame a button goes down.
+	function pressed( key: string, gp: Gamepad, index: number ) {
+
+		const now = !! gp.buttons[ index ]?.pressed;
+		const edge = now && ! wasPressed[ key ];
+		wasPressed[ key ] = now;
+		return edge;
+
+	}
+
+	function arrive( pose: Pose ) {
+
+		rig.position.copy( pose.position );
+		rig.rotation.set( 0, pose.yaw, 0 );
+		footing = null;
+		sinceMeasure = Infinity;
+		standing = true;
+
+	}
+
+	renderer.xr.addEventListener( 'sessionstart', () => arrive( startPose() ) );
+
+	function update( dt: number ) {
+
+		const session = renderer.xr.getSession();
+		if ( ! session ) return;
+
+		let move = [ 0, 0 ], turn = 0, lift = 0, boost = false;
+		for ( const src of session.inputSources ) {
+
+			const gp = src.gamepad;
+			if ( ! gp ) continue;
+			// xr-standard: the thumbstick is axes 2 and 3 (0 and 1 on some controllers).
+			const ax = gp.axes.length >= 4 ? [ gp.axes[ 2 ], gp.axes[ 3 ] ] : [ gp.axes[ 0 ] ?? 0, gp.axes[ 1 ] ?? 0 ];
+			const dz = ( v: number ) => ( Math.abs( v ) < DEAD_ZONE ? 0 : v );
+			if ( src.handedness === 'left' ) {
+
+				move = [ dz( ax[ 0 ] ), dz( ax[ 1 ] ) ];
+				// xr-standard: buttons[5] is Y on the left controller.
+				if ( pressed( 'Y', gp, 5 ) ) arrive( startPose() );
+
+			}
+
+			if ( src.handedness === 'right' ) {
+
+				turn = ax[ 0 ];
+				lift = - dz( ax[ 1 ] );
+
+			}
+
+			if ( gp.buttons[ 0 ]?.pressed ) boost = true;
+
+		}
+
+		// The floor under the user: measured a few times a second, with the snow's depth now.
+		sinceMeasure += dt;
+		if ( sinceMeasure >= MEASURE_INTERVAL ) {
+
+			sinceMeasure = 0;
+			footing = grounding.measure( rig.position.x, rig.position.y, rig.position.z );
+
+		}
+
+		const floor = footing ? grounding.floor( footing ) : - Infinity;
+		const height = Number.isFinite( floor ) ? Math.max( rig.position.y - floor, 0 ) : 0;
+		// Faster high up, so crossing the town from the air isn't a crawl.
+		const speed = Math.max( WALK_SPEED, height ) * ( boost ? BOOST : 1 ) * dt;
+
+		// The head's facing, level. `camera`, not renderer.xr.getCamera(): that one has no parent,
+		// so its world direction is relative to the rig (naisui-3d's CLAUDE.md).
+		camera.getWorldDirection( forward );
+		forward.y = 0;
+		forward.normalize();
+		right.crossVectors( forward, rig.up ).normalize();
+		rig.position.addScaledVector( forward, - move[ 1 ] * speed );
+		rig.position.addScaledVector( right, move[ 0 ] * speed );
+		rig.position.y += lift * speed;
+		bounds.clampPoint( rig.position, rig.position );
+
+		if ( Number.isFinite( floor ) ) {
+
+			// Never below the floor: sinking stops at it, walking into rising snow climbs it.
+			// Standing on it, follow it down a little at a time too (the snow melting, a gentle
+			// slope), but not over an edge: stepping off a roof leaves the user in the air, as in
+			// naisui-3d, rather than dropping meters at once.
+			if ( lift > 0 || ( standing && rig.position.y - floor > STEP_DOWN ) ) standing = false;
+			if ( rig.position.y <= floor + ON_FLOOR ) standing = true;
+			if ( standing ) rig.position.y = floor;
+			else rig.position.y = Math.max( rig.position.y, floor );
+
+		}
+
+		// The right stick pushed left or right: one 45° turn each push (let it come back to the
+		// middle for the next). Around the head, not the rig's origin, so the view doesn't slide.
+		if ( Math.abs( turn ) > 0.7 && ! turnLatched ) {
+
+			camera.getWorldPosition( head );
+			const angle = - Math.sign( turn ) * Math.PI / 4;
+			rig.position.sub( head ).applyAxisAngle( rig.up, angle ).add( head );
+			rig.rotateY( angle );
+			turnLatched = true;
+
+		} else if ( Math.abs( turn ) < 0.3 ) {
+
+			turnLatched = false;
+
+		}
+
+	}
+
+	return { update };
+
+}

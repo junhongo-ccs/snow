@@ -7,6 +7,8 @@ import { BASE_MAPS, type BaseMapKey } from '../data/terrain';
 import { initXREntry, type Pose } from '../xr/xr-entry';
 import { createSnowSurface, type SnowMethod } from '../domain/snow/snow-surface';
 import { createReporter } from '../diagnostics/report';
+import { createSnowGrounding } from '../domain/snow/snow-grounding';
+import { createXRLocomotion } from '../xr/xr-locomotion';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03). The page wires the
@@ -113,8 +115,8 @@ function vrStartPose(): Pose {
 	const position = coords.toLocal( at[ 0 ], at[ 1 ], elevation );
 	const toward = coords.toLocal( facing[ 0 ], facing[ 1 ], elevation ).sub( position );
 	// Stand on the snow, not in it: deeper than eye height, the eyes would be under its surface,
-	// which isn't drawn from below. For now only at the start point; M10 will keep the feet on the
-	// snow wherever the user goes and as the depth changes.
+	// which isn't drawn from below. From the known elevation, not a raycast: right after entering
+	// only coarse tiles are in, and their surface can be meters off. M10 takes over from there.
 	position.y += snow.currentDepthMeters();
 	// The rig looks along -z (north) at yaw 0, and turns counterclockwise seen from above.
 	return { position, yaw: Math.atan2( - toward.x, - toward.z ) };
@@ -134,6 +136,10 @@ initXREntry( {
 
 	},
 } );
+
+// Walking in VR (M08), with the feet on the snow (M10).
+const grounding = createSnowGrounding( { city, snow } );
+const locomotion = createXRLocomotion( { renderer, camera, rig, grounding, bounds: coords.bounds, startPose: vrStartPose } );
 
 // The headset's view at the start point, roughly: eye height, field of view, resolution.
 const XR_RESOLUTION = 1800; // px per eye, for picking the tiles' detail in VR
@@ -188,7 +194,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 // Handles for poking at the scene from the dev-tools console.
-if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow } } );
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding } } );
 
 // Figures for measuring on a Quest, printed by the dev server (src/diagnostics/report.ts).
 const reporter = createReporter( () => {
@@ -216,7 +222,11 @@ renderer.setAnimationLoop( () => {
 	const frameTime = clock.getDelta();
 	const dt = Math.min( frameTime, 0.1 );
 	const xr = renderer.xr;
-	if ( ! xr.isPresenting ) {
+	if ( xr.isPresenting ) {
+
+		locomotion.update( dt );
+
+	} else {
 
 		controls.update();
 		keepInBounds();

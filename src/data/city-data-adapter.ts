@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 import { GLTFExtensionsPlugin } from '3d-tiles-renderer/three/plugins';
+import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import type { Coordinates } from './coordinates';
 import type { Site } from './site';
 import { createTerrain, maskTo, type BaseMapKey } from './terrain';
@@ -38,6 +39,12 @@ const BUILDING_DETAIL = 8;
 // PLATEAU b3dm tiles are Draco-compressed glTF with CESIUM_RTC centers.
 const dracoLoader = new DRACOLoader().setDecoderPath( 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/' );
 
+// Raycasting the buildings (the roof under the user's feet, M10) tests every triangle without an
+// index: 8–13 ms a ray over the ~290k triangles in view (2026-12-07). Each building mesh gets a
+// bounding volume hierarchy as it loads, as naisui-3d does for its flood meshes.
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
 // /plateau's look in naisui-3d: one gray, faces flat so roofs and walls read by the light alone.
 const plainBuilding = new THREE.MeshLambertMaterial( { color: '#b4b9c4', flatShading: true } );
 
@@ -61,7 +68,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	const terrain = createTerrain( site.geoidHeight, baseMap, coords.loadArea() );
+	const { tiles: terrain, elevationAt } = createTerrain( site.geoidHeight, baseMap, coords.loadArea() );
 	terrain.errorTarget = GROUND_DETAIL;
 	watchRootFailure( terrain, '地形' );
 
@@ -75,6 +82,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 		const mesh = obj as THREE.Mesh;
 		if ( ! mesh.isMesh ) return;
+		mesh.geometry.computeBoundsTree();
 		if ( plainBuildings ) {
 
 			mesh.material = plainBuilding;
@@ -148,23 +156,29 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	}
 
 	// Height of the ground (not roofs) under a point, in scene meters, or null where the terrain
-	// isn't loaded. The terrain's meshes are flat and lifted on the GPU; only the plugin's raycast,
-	// reached through the group, applies the elevation. It costs several ms a ray: call it a few
-	// times a second at most.
+	// isn't loaded. Read from the loaded elevation data (well under a millisecond). Where none is
+	// loaded yet, raycast the terrain: its meshes are flat and lifted on the GPU, and only the
+	// plugin's raycast, reached through the group, applies the elevation (4–8 ms a ray).
 	const down = new THREE.Raycaster( new THREE.Vector3(), new THREE.Vector3( 0, - 1, 0 ) );
+	down.firstHitOnly = true;
+	const point = new THREE.Vector3();
 	function groundHeightAt( x: number, z: number ): number | null {
 
+		const { lat, lon } = coords.toLatLon( point.set( x, 0, z ) );
+		const elevation = elevationAt( lat, lon );
+		if ( elevation !== null ) return coords.toLocal( lat, lon, elevation ).y;
 		down.ray.origin.set( x, 5000, z );
 		return down.intersectObject( terrain.group, true )[ 0 ]?.point.y ?? null;
 
 	}
 
-	// What to raycast for the ground and roofs together (the street view and VR feet, later):
-	// the terrain through its group, the buildings in view through their meshes (the group's own
-	// raycast walks every cached tile).
-	function solidTargets(): THREE.Object3D[] {
+	// Height of the first roof below `fromY` at (x, z), or null. Only the buildings in view, through
+	// their meshes: the group's own raycast walks every cached tile.
+	function roofBelow( x: number, fromY: number, z: number ): number | null {
 
-		return [ terrain.group, ...( buildings.group.visible ? buildings.group.children : [] ) ];
+		if ( ! buildings.group.visible ) return null;
+		down.ray.origin.set( x, fromY, z );
+		return down.intersectObjects( buildings.group.children, true )[ 0 ]?.point.y ?? null;
 
 	}
 
@@ -185,7 +199,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, update, status, setCacheBudget, groundHeightAt, solidTargets, setBuildingsVisible, dispose };
+	return { terrain, buildings, update, status, setCacheBudget, groundHeightAt, roofBelow, setBuildingsVisible, dispose };
 
 }
 

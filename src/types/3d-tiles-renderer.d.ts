@@ -33,6 +33,9 @@ declare module '3d-tiles-renderer/three/plugins' {
 
 		heightScale: number;
 		decodeElevation( r: number, g: number, b: number ): number;
+		// The elevation at a point (radians) from the finest loaded elevation data, or null where
+		// none is loaded. Heights as decodeElevation gives them (here: above the ellipsoid).
+		sampleCartographicElevation( lat: number, lon: number ): number | null;
 
 	}
 

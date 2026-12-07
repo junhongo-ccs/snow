@@ -85,17 +85,28 @@ export function maskTo( tiles: TilesRenderer, area: OBB ) {
 
 }
 
-export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: OBB ): TilesRenderer {
+export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: OBB ) {
 
 	const tiles = new TilesRenderer();
 	maskTo( tiles, area );
-	tiles.registerPlugin( new GSITerrainPlugin( {
+	const plugin = new GSITerrainPlugin( {
 		url: `${ LASER_DEM.url }{z}/{x}/{y}.png`,
 		maxZoom: LASER_DEM.maxZoom,
 		geoidHeight,
 		overlay: new XYZTilesOverlay( BASE_MAPS[ baseMap ] ),
 		applyOverlayTexture: true,
-	} ) );
-	return tiles;
+	} );
+	tiles.registerPlugin( plugin );
+	// The elevation above the geoid at a point (degrees), read from the loaded elevation data:
+	// no raycast, so cheap enough to call every frame. Null where none is loaded yet.
+	const DEG = Math.PI / 180;
+	function elevationAt( lat: number, lon: number ): number | null {
+
+		const h = plugin.sampleCartographicElevation( lat * DEG, lon * DEG );
+		return h === null ? null : h - geoidHeight;
+
+	}
+
+	return { tiles, elevationAt };
 
 }

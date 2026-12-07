@@ -2,7 +2,7 @@
 
 「もし渋谷スクランブル交差点が豪雪地帯だったら」を、PC のブラウザと Meta Quest 3（WebXR）で見るための技術 PoC です。**雪の高さや除雪は仮想のシナリオで、実際の積雪予測や防災判断には使えません。**
 
-いまは M01（渋谷の表示）と M03（一様な積雪、0〜300cm）までできています。積雪深を変えるスライダーは M02 で入れる予定で、今は URL で指定します。仕様は [docs/specification.md](docs/specification.md)、構成は [docs/architecture.md](docs/architecture.md) にあります。
+いまは M01（渋谷の表示）、M03（一様な積雪、0〜300cm）、M08（VR での移動）、M10（雪の上に立つ）までできています。積雪深を変えるスライダーは M02 で入れる予定で、今は URL で指定します。仕様は [docs/specification.md](docs/specification.md)、構成は [docs/architecture.md](docs/architecture.md) にあります。
 
 ## 動かし方
 
@@ -14,7 +14,19 @@ npm run typecheck
 npm run build
 ```
 
-Quest 3 では、`npm run dev:https` で表示された LAN の URL をブラウザで開き、ENTER VR を押します。交差点の真ん中に立ちます。VR の中での移動は M08 で入れる予定です。
+公開版は https://junhongo-ccs.github.io/snow/ です。Quest 3 のブラウザで開き、ENTER VR を押すと交差点の真ん中に立ちます（会社の PC など LAN からつなげない環境でも、公開版なら開けます）。
+
+VR の操作:
+
+| 操作 | 動き |
+|---|---|
+| 左スティック | 見ている向きに歩く |
+| 右スティック左右 | 45° ずつ向きを変える |
+| 右スティック上下 | 浮く・沈む（雪や屋根より下には沈まない） |
+| トリガー | 押しているあいだ 4 倍の速さ |
+| Y ボタン | 出発点に戻る |
+
+足元はいつも雪の上（建物の上なら屋根の上）です。雪が深くなれば一緒に上がり、浅くなれば一緒に下がります。
 
 URL のパラメーターで、見え方を比べられます。
 
