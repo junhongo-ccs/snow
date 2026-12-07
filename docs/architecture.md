@@ -25,7 +25,7 @@ flowchart TB
 
   subgraph SNOW[積雪ドメイン: 新規]
     S[M02 ScenarioStore<br/>積雪深 0〜300cm・視点・演出]
-    M[M03 SnowSurfaceModel<br/>方式は G2 で決定]
+    M[M03 SnowSurfaceModel<br/>雪の層を重ねる（G2 で決定）]
     V[M04 SnowMaterial<br/>雪の質感]
     F[M05 SnowfallEffect<br/>降雪粒子]
     Q[M06 ClearanceMask<br/>仮想除雪]
@@ -160,6 +160,7 @@ flowchart LR
 - **案 A: 地形のシェーダーで地面そのものを持ち上げて白くする**。地形タイルを二重に読まずに済む。元の地面の高さが要る処理（当たり判定、0cm との比較）に影響がないかを確かめる。
 - **案 B: 地形とは別の雪面を重ねる**。建物との交差、タイルの負荷、VR の描画負荷を比べる。
 - どちらにするかは、PC と Quest 3 で見た目・FPS・メモリを比べてから決める。
+- **結果（2026-12-07）：PC で比べて案B を採用。** 見た目は同じで、増える負荷はドローコール +7〜11 程度。Quest 3 での計測が残る（[g2-snow-surface.md](g2-snow-surface.md)）。
 
 ## 5. Claude Code への作業境界
 

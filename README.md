@@ -2,7 +2,7 @@
 
 「もし渋谷スクランブル交差点が豪雪地帯だったら」を、PC のブラウザと Meta Quest 3（WebXR）で見るための技術 PoC です。**雪の高さや除雪は仮想のシナリオで、実際の積雪予測や防災判断には使えません。**
 
-いまは M01（雪のない渋谷の表示）までできています。仕様は [docs/specification.md](docs/specification.md)、構成は [docs/architecture.md](docs/architecture.md) にあります。
+いまは M01（渋谷の表示）と M03（一様な積雪、0〜300cm）までできています。積雪深を変えるスライダーは M02 で入れる予定で、今は URL で指定します。仕様は [docs/specification.md](docs/specification.md)、構成は [docs/architecture.md](docs/architecture.md) にあります。
 
 ## 動かし方
 
@@ -20,6 +20,8 @@ URL のパラメーターで、見え方を比べられます。
 
 | パラメーター | 内容 |
 |---|---|
+| `?snow=<cm>` | 積雪深（0〜300、標準は 0） |
+| `?snowMethod=lift` | 雪を「地面を持ち上げる」方式で描く（標準は「雪の層を重ねる」。比較は [docs/g2-snow-surface.md](docs/g2-snow-surface.md)） |
 | `?bldg=plain` | テクスチャなしの LOD2 の建物にする |
 | `?tex=<px>` | テクスチャ付きの建物のテクスチャの一辺の上限（標準は 1024。元のデータは 4096 で、メモリに収まらない） |
 | `?base=photo\|pale\|std` | 地面に貼る地図（航空写真・淡色地図・標準地図） |

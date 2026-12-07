@@ -5,10 +5,15 @@ import { createCoordinates } from '../data/coordinates';
 import { createCityData, type View } from '../data/city-data-adapter';
 import { BASE_MAPS, type BaseMapKey } from '../data/terrain';
 import { initXREntry, type Pose } from '../xr/xr-entry';
+import { createSnowSurface, type SnowMethod } from '../domain/snow/snow-surface';
 import './style.css';
 
-// M01: 渋谷 without snow, on a PC and in a Quest's browser. The page wires the parts together;
-// what to load is M01's (src/data), the way into VR is src/xr.
+// 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03). The page wires the
+// parts together: what to load is M01's (src/data), the snow M03's (src/domain/snow), the way
+// into VR src/xr. Until the slider (M02), the snow's depth comes from the URL or the console
+// (app.snow.setTargetDepthMeters).
+//   ?snow=<cm>            the snow's depth, 0–300 (default 0)
+//   ?snowMethod=lift|layer how the snow is drawn (snow-surface.ts; Gate G2 compares the two)
 //   ?base=photo|pale|std  the map over the ground (default: the aerial photo)
 //   ?bldg=plain           untextured LOD2 buildings, to compare their weight (Gate G1)
 //   ?tex=<px>             the textured buildings' largest texture side (default 1024; the data's
@@ -48,6 +53,12 @@ scene.add( rig );
 
 // ─── the city (M01) ─────────────────────────────────────────────────────────
 const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize } );
+
+// ─── the snow (M03) ─────────────────────────────────────────────────────────
+const snowMethod: SnowMethod = params.get( 'snowMethod' ) === 'lift' ? 'lift' : 'layer';
+// Before the first update, so it sees every terrain tile as it loads.
+const snow = createSnowSurface( { terrain: city.terrain, method: snowMethod, scene } );
+snow.jumpToDepthMeters( ( Number( params.get( 'snow' ) ) || 0 ) / 100 );
 
 // ─── the view from above (PC) ───────────────────────────────────────────────
 const controls = new OrbitControls( camera, renderer.domElement );
@@ -151,6 +162,17 @@ function updateStatus( dt: number ) {
 
 $( '#bldg-kind' ).textContent = plainBuildings ? 'LOD2（テクスチャなし）' : `LOD2（テクスチャ ${ textureSize }px まで）`;
 $( '#base-kind' ).textContent = BASE_MAPS[ baseMap ].label;
+$( '#snow-method' ).textContent = snowMethod === 'lift' ? '地面を持ち上げる（案A）' : '雪の層を重ねる（案B）';
+// F06: the depth on screen at all times, said to be a scenario.
+let shownDepth = -1;
+function updateSnowLabel() {
+
+	const cm = Math.round( snow.currentDepthMeters() * 100 );
+	if ( cm === shownDepth ) return;
+	shownDepth = cm;
+	$( '#snow-depth' ).textContent = `${ cm } cm`;
+
+}
 
 window.addEventListener( 'resize', () => {
 
@@ -161,7 +183,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 // Handles for poking at the scene from the dev-tools console.
-if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city } } );
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow } } );
 
 // ─── loop ───────────────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
@@ -200,6 +222,8 @@ renderer.setAnimationLoop( () => {
 	}
 
 	city.update( views );
+	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
+	updateSnowLabel();
 	updateStatus( dt );
 	renderer.render( scene, camera );
 

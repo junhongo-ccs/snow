@@ -73,6 +73,11 @@ canvas { display: block; }
 #panel dt { font-weight: bold; }
 #panel dd { margin: 0; }
 
+.scenario {
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+
 .note {
 	font-size: var(--fs-caption);
 	line-height: var(--lh-caption);
