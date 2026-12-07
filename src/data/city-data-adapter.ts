@@ -9,7 +9,8 @@ import { createTerrain, maskTo, type BaseMapKey } from './terrain';
 import { TextureDownscalePlugin } from './texture-downscale-plugin';
 
 // M01 CityDataAdapter: the site's ground (GSI 1 m DEM with a map over it) and its PLATEAU
-// buildings and bridges, placed in the scene's frame, loaded only within the site's area. It knows nothing
+// buildings, bridges and street furniture, placed in the scene's frame, loaded only within the
+// site's area. It knows nothing
 // of snow; the snow modules read the ground from it (groundHeightAt) and draw over it.
 
 export type View = { camera: THREE.Camera, width: number, height: number };
@@ -116,8 +117,10 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// 42 tiles held 241 MB (2026-12-07). They are gray concrete; 256 px keeps them to about 15 MB.
 	const BRIDGE_TEXTURE = 256;
 	const bridges = structures( site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
+	// Street furniture: 91 small tiles, each with its own texture (about 500 MB at 1024 px).
+	const furniture = structures( site.furniture, '都市設備', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
 
-	const all = [ terrain, buildings, bridges ];
+	const all = [ terrain, buildings, bridges, furniture ];
 	for ( const t of all ) coords.world.add( t.group );
 
 	function setCacheBudget( budget: CacheBudget ) {
@@ -185,18 +188,20 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	// The structures in view, through their meshes: the groups' own raycast walks every cached tile.
-	function structuresInView() {
+	// What is in view of some tilesets, through their meshes: the groups' own raycast walks every
+	// cached tile.
+	function inView( sets: TilesRenderer[] ) {
 
-		return [ buildings, bridges ].flatMap( t => ( t.group.visible ? t.group.children : [] ) );
+		return sets.flatMap( t => ( t.group.visible ? t.group.children : [] ) );
 
 	}
 
-	// Height of the first roof or deck below `fromY` at (x, z), or null.
+	// Height of the first roof or deck below `fromY` at (x, z), or null. Not the street furniture:
+	// walking past a guardrail or a bollard shouldn't step the user up onto it.
 	function roofBelow( x: number, fromY: number, z: number ): number | null {
 
 		down.ray.origin.set( x, fromY, z );
-		return down.intersectObjects( structuresInView(), true )[ 0 ]?.point.y ?? null;
+		return down.intersectObjects( inView( [ buildings, bridges ] ), true )[ 0 ]?.point.y ?? null;
 
 	}
 
@@ -204,7 +209,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// the terrain's raycast takes a few ms.
 	function groundAtRay( ray: THREE.Raycaster ): THREE.Vector3 | null {
 
-		const targets = [ terrain.group, ...structuresInView() ];
+		const targets = [ terrain.group, ...inView( [ buildings, bridges, furniture ] ) ];
 		return ray.intersectObjects( targets, true )[ 0 ]?.point.clone() ?? null;
 
 	}
@@ -226,7 +231,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
+	return { terrain, buildings, bridges, furniture, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
 
 }
 
