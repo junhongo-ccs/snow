@@ -15,9 +15,6 @@ export type Site = {
 	buildings: { textured: string, plain: string },
 	// PLATEAU bridge tileset (LOD2): elevated roads and walkways, the expressway over Route 246.
 	bridges: string,
-	// PLATEAU city furniture tileset (LOD3): signals, signs, lamps, guardrails. As the snow buries
-	// them, the depth reads at a glance.
-	furniture: string,
 	// Where VR starts: a point on the street and a point to face ([lat, lon]), with the street's
 	// elevation above the geoid. From the street, not a building's point, so the user isn't
 	// placed inside walls.
@@ -45,9 +42,6 @@ export const SHIBUYA: Site = {
 	// 3D Tiles 1.1 (glb, textured, no Draco). 35 tiles over the area, up to about 35 m above the
 	// ground south-west of the crossing (the Shuto Expressway No. 3 over Route 246).
 	bridges: `${ PLATEAU }/37/acee1e-84d2-457d-a6a6-486d52cdb1a1/13113_shibuya-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json`,
-	// 3D Tiles 1.0 (b3dm, Draco, textured). 91 small tiles over the area (a few hundred triangles
-	// each), each with a texture of its own.
-	furniture: `${ PLATEAU }/ec/00bf52-fdbf-4c0c-8ed8-3a9e1f5ea146/13113_shibuya-ku_pref_2025_citygml_1_op_frn_3dtiles_lod3/tileset.json`,
 	// The middle of the crossing, looking north-west toward Center-gai.
 	vrStart: { at: [ 35.6595, 139.7005 ], elevation: 15.2, facing: [ 35.6601, 139.6999 ] },
 };

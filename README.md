@@ -57,7 +57,8 @@ URL のパラメーターで、見え方を比べられます。
 
 ## データの出典
 
-- 建物・橋梁・都市設備: [国土交通省 PLATEAU](https://www.mlit.go.jp/plateau/)（渋谷区 2025年度 建築物モデル LOD2、橋梁モデル LOD2、都市設備モデル LOD3）
+- 建物・橋梁: [国土交通省 PLATEAU](https://www.mlit.go.jp/plateau/)（渋谷区 2025年度 建築物モデル LOD2、橋梁モデル LOD2）
+- 信号の位置: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（ODbL 1.0。`src/data/osm-traffic-signals.json`、2026-12-07 取得）。信号機の形は一般的な形の模型
 - 地形・地図: [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（1m メッシュ標高 `dem1a_png`、航空写真など）
 
 ## 元にしたもの

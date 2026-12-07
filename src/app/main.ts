@@ -14,6 +14,7 @@ import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
 import { createLoadingBar } from './loading-bar';
+import { createTrafficSignals } from '../data/traffic-signals';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type SnowfallIntensity } from '../domain/snow/scenario-store';
 import './style.css';
@@ -71,14 +72,15 @@ const city = createCityData( { site, coords, baseMap, plainBuildings, textureSiz
 const snowMethod: SnowMethod = params.get( 'snowMethod' ) === 'lift' ? 'lift' : 'layer';
 // Before the first update, so it sees every terrain tile as it loads.
 const snow = createSnowSurface( { terrain: city.terrain, method: snowMethod, scene } );
+// Traffic signals where OpenStreetMap has them (PLATEAU has no street furniture at the crossing).
+const signals = createTrafficSignals( { coords, scene, groundHeightAt: ( x, z ) => city.groundHeightAt( x, z ) } );
+
 // Falling snow, and its haze (M05), as the scenario says.
 const snowfall = createSnowfall( { scene, groundHeightAt: ( x, z ) => city.groundHeightAt( x, z ) } );
 
 // And on the roofs and bridge decks: whitening, and a slab as thick as the snow on the ground.
 const roofSnow = addRoofSnow( { tiles: city.buildings, snow, toScene: coords.world.matrix } );
 const bridgeSnow = addRoofSnow( { tiles: city.bridges, snow, toScene: coords.world.matrix } );
-// On the street furniture the snow is at most a cap: deep slabs on sign tops stood up like flags.
-const furnitureSnow = addRoofSnow( { tiles: city.furniture, snow, toScene: coords.world.matrix, maxThickness: 0.25 } );
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
@@ -490,7 +492,8 @@ renderer.setAnimationLoop( () => {
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
 	roofSnow.update();
 	bridgeSnow.update();
-	furnitureSnow.update();
+	// Stood up once the first load is in, on ground of its finest elevation.
+	if ( loadingBar.done ) signals.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
 	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
 	updateSnowLabel();

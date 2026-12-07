@@ -9,8 +9,7 @@ import { createTerrain, maskTo, type BaseMapKey } from './terrain';
 import { TextureDownscalePlugin } from './texture-downscale-plugin';
 
 // M01 CityDataAdapter: the site's ground (GSI 1 m DEM with a map over it) and its PLATEAU
-// buildings, bridges and street furniture, placed in the scene's frame, loaded only within the
-// site's area. It knows nothing
+// buildings and bridges, placed in the scene's frame, loaded only within the site's area. It knows nothing
 // of snow; the snow modules read the ground from it (groundHeightAt) and draw over it.
 
 export type View = { camera: THREE.Camera, width: number, height: number };
@@ -117,35 +116,11 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// 42 tiles held 241 MB (2026-12-07). They are gray concrete; 256 px keeps them to about 15 MB.
 	const BRIDGE_TEXTURE = 256;
 	const bridges = structures( site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
-	// Street furniture: 91 small tiles, each with its own texture (about 500 MB at 1024 px).
-	const furniture = structures( site.furniture, '都市設備', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
-	// Drawn only near the eye: thin poles and signs farther off can't be made out, and each furniture
-	// tile is a draw call or two of its own. With all of them drawn they took 179 of a frame's 312
-	// draw calls at the crossing (2026-12-07), and the Quest draws each eye apart.
-	const FURNITURE_RANGE = 150; // m
-	const furnitureSpheres = new WeakMap<THREE.Object3D, THREE.Sphere>();
-	const sphereBox = new THREE.Box3();
-	const eye = new THREE.Vector3();
-	function cullFurniture( from: THREE.Vector3 ) {
+	// (PLATEAU 渋谷区's street furniture, LOD3, lies only along Meiji-dori, 150–200 m east of the
+	// crossing, nothing at the crossing or west of it: left out. Traffic signals at the crossing
+	// come from OpenStreetMap instead, traffic-signals.ts.)
 
-		for ( const tile of furniture.group.children ) {
-
-			let sphere = furnitureSpheres.get( tile );
-			if ( ! sphere ) {
-
-				tile.updateMatrixWorld( true );
-				sphere = sphereBox.setFromObject( tile ).getBoundingSphere( new THREE.Sphere() );
-				furnitureSpheres.set( tile, sphere );
-
-			}
-
-			tile.visible = sphere.distanceToPoint( from ) < FURNITURE_RANGE;
-
-		}
-
-	}
-
-	const all = [ terrain, buildings, bridges, furniture ];
+	const all = [ terrain, buildings, bridges ];
 	for ( const t of all ) coords.world.add( t.group );
 
 	function setCacheBudget( budget: CacheBudget ) {
@@ -178,8 +153,6 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 			t.update();
 
 		}
-
-		if ( views.length ) cullFurniture( eye.setFromMatrixPosition( views[ 0 ].camera.matrixWorld ) );
 
 	}
 
@@ -232,8 +205,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	// Height of the first roof or deck below `fromY` at (x, z), or null. Not the street furniture:
-	// walking past a guardrail or a bollard shouldn't step the user up onto it.
+	// Height of the first roof or deck below `fromY` at (x, z), or null.
 	function roofBelow( x: number, fromY: number, z: number ): number | null {
 
 		down.ray.origin.set( x, fromY, z );
@@ -245,7 +217,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// the terrain's raycast takes a few ms.
 	function groundAtRay( ray: THREE.Raycaster ): THREE.Vector3 | null {
 
-		const targets = [ terrain.group, ...inView( [ buildings, bridges, furniture ] ) ];
+		const targets = [ terrain.group, ...inView( [ buildings, bridges ] ) ];
 		return ray.intersectObjects( targets, true )[ 0 ]?.point.clone() ?? null;
 
 	}
@@ -267,7 +239,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, furniture, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
 
 }
 
