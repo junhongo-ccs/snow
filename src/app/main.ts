@@ -6,6 +6,7 @@ import { createCityData, type View } from '../data/city-data-adapter';
 import { BASE_MAPS, type BaseMapKey } from '../data/terrain';
 import { initXREntry, type Pose } from '../xr/xr-entry';
 import { createSnowSurface, type SnowMethod } from '../domain/snow/snow-surface';
+import { createReporter } from '../diagnostics/report';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03). The page wires the
@@ -111,6 +112,10 @@ function vrStartPose(): Pose {
 	const { at, elevation, facing } = site.vrStart;
 	const position = coords.toLocal( at[ 0 ], at[ 1 ], elevation );
 	const toward = coords.toLocal( facing[ 0 ], facing[ 1 ], elevation ).sub( position );
+	// Stand on the snow, not in it: deeper than eye height, the eyes would be under its surface,
+	// which isn't drawn from below. For now only at the start point; M10 will keep the feet on the
+	// snow wherever the user goes and as the depth changes.
+	position.y += snow.currentDepthMeters();
 	// The rig looks along -z (north) at yaw 0, and turns counterclockwise seen from above.
 	return { position, yaw: Math.atan2( - toward.x, - toward.z ) };
 
@@ -185,13 +190,31 @@ window.addEventListener( 'resize', () => {
 // Handles for poking at the scene from the dev-tools console.
 if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow } } );
 
+// Figures for measuring on a Quest, printed by the dev server (src/diagnostics/report.ts).
+const reporter = createReporter( () => {
+
+	const s = city.status();
+	return {
+		device: navigator.userAgent.includes( 'Quest' ) ? 'Quest' : 'other',
+		buildings: plainBuildings ? 'plain' : `tex${ textureSize }`,
+		snowCm: Math.round( snow.currentDepthMeters() * 100 ),
+		snowMethod,
+		memoryMB: s.memoryMB,
+		refused: s.refused,
+		failed: s.failed,
+		settled: s.settled,
+	};
+
+}, renderer );
+
 // ─── loop ───────────────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 const drawingBuffer = new THREE.Vector2();
 
 renderer.setAnimationLoop( () => {
 
-	const dt = Math.min( clock.getDelta(), 0.1 );
+	const frameTime = clock.getDelta();
+	const dt = Math.min( frameTime, 0.1 );
 	const xr = renderer.xr;
 	if ( ! xr.isPresenting ) {
 
@@ -226,5 +249,6 @@ renderer.setAnimationLoop( () => {
 	updateSnowLabel();
 	updateStatus( dt );
 	renderer.render( scene, camera );
+	reporter.frame( frameTime );
 
 } );
