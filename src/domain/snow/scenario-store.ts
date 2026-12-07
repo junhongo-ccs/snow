@@ -2,13 +2,18 @@
 // here (and only here: spec 3.2, the UI doesn't touch the drawing), and what draws it follows it:
 // the snow (M03) takes the depth as its target and moves there smoothly.
 //
-// Only what is in use so far. The spec's other fields (snowfall, clearance, camera mode, quality)
-// come with their modules.
+// Only what is in use so far. The spec's other fields (clearance, camera mode, quality) come with
+// their modules.
 
 import { MAX_DEPTH } from './snow-surface';
 
+export type SnowfallIntensity = 'off' | 'low' | 'medium' | 'high';
+export const SNOWFALL_INTENSITIES: SnowfallIntensity[] = [ 'off', 'low', 'medium', 'high' ];
+export const SNOWFALL_LABELS: Record<SnowfallIntensity, string> = { off: '切', low: '弱', medium: '中', high: '強' };
+
 export type Scenario = {
 	snowDepthCm: number, // the target depth, 0..300, whole centimeters
+	snowfall: SnowfallIntensity, // falling snow, independent of the depth (spec F04)
 };
 
 export const MAX_DEPTH_CM = MAX_DEPTH * 100;
@@ -18,13 +23,16 @@ type Listener = ( scenario: Scenario, previous: Scenario ) => void;
 
 export function createScenarioStore( initial: Partial<Scenario> = {} ) {
 
-	let scenario = normalize( { snowDepthCm: 0, ...initial } );
+	let scenario = normalize( { snowDepthCm: 0, snowfall: 'off', ...initial } );
 	const listeners = new Set<Listener>();
 
 	function normalize( s: Scenario ): Scenario {
 
 		const cm = Number.isFinite( s.snowDepthCm ) ? s.snowDepthCm : 0;
-		return { snowDepthCm: Math.round( Math.min( Math.max( cm, 0 ), MAX_DEPTH_CM ) ) };
+		return {
+			snowDepthCm: Math.round( Math.min( Math.max( cm, 0 ), MAX_DEPTH_CM ) ),
+			snowfall: SNOWFALL_INTENSITIES.includes( s.snowfall ) ? s.snowfall : 'off',
+		};
 
 	}
 
@@ -33,7 +41,7 @@ export function createScenarioStore( initial: Partial<Scenario> = {} ) {
 		set( change: Partial<Scenario> ) {
 
 			const next = normalize( { ...scenario, ...change } );
-			if ( next.snowDepthCm === scenario.snowDepthCm ) return;
+			if ( next.snowDepthCm === scenario.snowDepthCm && next.snowfall === scenario.snowfall ) return;
 			const previous = scenario;
 			scenario = next;
 			for ( const listener of listeners ) listener( scenario, previous );

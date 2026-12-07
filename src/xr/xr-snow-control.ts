@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { MAX_DEPTH_CM, type ScenarioStore } from '../domain/snow/scenario-store';
+import { MAX_DEPTH_CM, SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type ScenarioStore } from '../domain/snow/scenario-store';
 
-// The snow's depth in VR (M02 on the Quest): hold A on the right controller to deepen it, B to
-// make it shallower; a card over the left hand says the depth, and that it is a scenario
-// (spec F06: always on screen; the PC's panel isn't seen in VR). The feet ride on the snow as it
-// changes (M10).
+// The snow in VR (M02 on the Quest): hold A on the right controller to deepen it, B to make it
+// shallower; X on the left steps the falling snow through off, light, moderate and heavy (M05).
+// A card over the left hand says the depth and the fall, and that it is a scenario (spec F06:
+// always on screen; the PC's panel isn't seen in VR). The feet ride on the snow as it changes
+// (M10).
 
 const RATE_CM = 100; // cm/s while A or B is held: 0 → 300 cm in 3 s
 
@@ -40,11 +41,12 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	card.rotation.x = - 50 * DEG;
 	card.visible = false;
 
-	let shownCm = - 1;
+	let shown = '';
 	function draw( cm: number ) {
 
-		if ( cm === shownCm ) return;
-		shownCm = cm;
+		const fall = SNOWFALL_LABELS[ store.get().snowfall ];
+		if ( `${ cm }/${ fall }` === shown ) return;
+		shown = `${ cm }/${ fall }`;
 		ctx.clearRect( 0, 0, canvas.width, canvas.height );
 		ctx.fillStyle = 'rgba(22, 28, 36, 0.85)';
 		ctx.beginPath();
@@ -53,10 +55,10 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 		ctx.fillStyle = '#e8edf2';
 		ctx.textBaseline = 'middle';
 		ctx.font = `bold ${ FONT_PX }px system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif`;
-		ctx.fillText( `仮想シナリオ：積雪 ${ cm } cm`, 24, 40 );
+		ctx.fillText( `仮想シナリオ：積雪 ${ cm } cm・降雪 ${ fall }`, 24, 40 );
 		ctx.font = `${ FONT_PX }px system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif`;
 		ctx.fillStyle = '#a3afbc';
-		ctx.fillText( 'A 押し続け: 増やす　B: 減らす', 24, 92 );
+		ctx.fillText( 'A / B 押し続け: 積雪　X: 降雪', 24, 92 );
 		texture.needsUpdate = true;
 
 	}
@@ -87,6 +89,7 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	// While A or B is held, the depth moves by fractions of a centimeter a frame: keep the exact
 	// value here, and give the store whole centimeters.
 	let held: number | null = null;
+	let xWasDown = false;
 
 	function update( dt: number ) {
 
@@ -95,10 +98,28 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 		let direction = 0;
 		for ( const src of session.inputSources ) {
 
-			// xr-standard: buttons[4] / [5] are A / B on the right controller.
-			if ( src.handedness !== 'right' || ! src.gamepad ) continue;
-			if ( src.gamepad.buttons[ 4 ]?.pressed ) direction += 1;
-			if ( src.gamepad.buttons[ 5 ]?.pressed ) direction -= 1;
+			if ( ! src.gamepad ) continue;
+			// xr-standard: buttons[4] / [5] are A / B on the right controller, X / Y on the left.
+			if ( src.handedness === 'right' ) {
+
+				if ( src.gamepad.buttons[ 4 ]?.pressed ) direction += 1;
+				if ( src.gamepad.buttons[ 5 ]?.pressed ) direction -= 1;
+
+			}
+
+			if ( src.handedness === 'left' ) {
+
+				const xDown = !! src.gamepad.buttons[ 4 ]?.pressed;
+				if ( xDown && ! xWasDown ) {
+
+					const i = SNOWFALL_INTENSITIES.indexOf( store.get().snowfall );
+					store.set( { snowfall: SNOWFALL_INTENSITIES[ ( i + 1 ) % SNOWFALL_INTENSITIES.length ] } );
+
+				}
+
+				xWasDown = xDown;
+
+			}
 
 		}
 

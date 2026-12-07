@@ -84,7 +84,10 @@ canvas { display: block; }
 	line-height: var(--lh-label);
 }
 
-.snow-control label { display: block; }
+.snow-control label,
+.snow-control .control-label { display: block; }
+
+.snow-control .control-label { margin-top: 6px; }
 
 .snow-control input[type="range"] {
 	width: 100%;

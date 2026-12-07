@@ -13,12 +13,15 @@ import { createScenarioStore, DEPTH_PRESETS_CM, MAX_DEPTH_CM } from '../domain/s
 import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
+import { createSnowfall } from '../rendering/snowfall-effect';
+import { SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type SnowfallIntensity } from '../domain/snow/scenario-store';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
 // the panel's slider or with A / B in VR (M02). The page wires the parts together: what to load
 // is M01's (src/data), the snow and the scenario src/domain/snow, VR src/xr.
 //   ?snow=<cm>            the snow's depth, 0–300 (default 0); kept up to date as it changes
+//   ?fall=low|medium|high falling snow (default none); kept up to date too
 //   ?snowMethod=lift|layer how the snow is drawn (snow-surface.ts; Gate G2 compares the two)
 //   ?view=o,x,y,z,tx,ty,tz  the view from above: camera and the point it looks at (scene meters)
 //   ?view=s,x,z,yaw,pitch   the view from the street: where, and which way (degrees)
@@ -67,15 +70,30 @@ const city = createCityData( { site, coords, baseMap, plainBuildings, textureSiz
 const snowMethod: SnowMethod = params.get( 'snowMethod' ) === 'lift' ? 'lift' : 'layer';
 // Before the first update, so it sees every terrain tile as it loads.
 const snow = createSnowSurface( { terrain: city.terrain, method: snowMethod, scene } );
+// Falling snow, and its haze (M05), as the scenario says.
+const snowfall = createSnowfall( { scene, groundHeightAt: ( x, z ) => city.groundHeightAt( x, z ) } );
+
 // And on the roofs: whitening, and a slab as thick as the snow on the ground.
 const roofSnow = addRoofSnow( { buildings: city.buildings, snow, toScene: coords.world.matrix } );
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
 // opens with the URL's depth already in place, not rising to it.
-const store = createScenarioStore( { snowDepthCm: Number( params.get( 'snow' ) ) || 0 } );
+const store = createScenarioStore( {
+	snowDepthCm: Number( params.get( 'snow' ) ) || 0,
+	snowfall: ( params.get( 'fall' ) ?? 'off' ) as SnowfallIntensity,
+} );
 snow.jumpToDepthMeters( store.get().snowDepthCm / 100 );
-store.subscribe( s => snow.setTargetDepthMeters( s.snowDepthCm / 100 ) );
+store.subscribe( ( s, previous ) => {
+
+	if ( s === previous || s.snowDepthCm !== previous.snowDepthCm ) snow.setTargetDepthMeters( s.snowDepthCm / 100 );
+
+} );
+store.subscribe( s => {
+
+	if ( s.snowfall !== snowfall.intensity ) snowfall.setIntensity( s.snowfall );
+
+} );
 // The URL says the depth, so a link or a reload opens the same scenario (spec F06: conditions
 // that can be reproduced).
 store.subscribe( s => {
@@ -83,6 +101,8 @@ store.subscribe( s => {
 	const url = new URL( location.href );
 	if ( s.snowDepthCm ) url.searchParams.set( 'snow', String( s.snowDepthCm ) );
 	else url.searchParams.delete( 'snow' );
+	if ( s.snowfall !== 'off' ) url.searchParams.set( 'fall', s.snowfall );
+	else url.searchParams.delete( 'fall' );
 	history.replaceState( null, '', url );
 
 } );
@@ -331,6 +351,22 @@ $( '#snow-method' ).textContent = snowMethod === 'lift' ? '地面を持ち上げ
 
 	} );
 	slider.addEventListener( 'input', () => store.set( { snowDepthCm: Number( slider.value ) } ) );
+	// The falling snow's intensity (M05).
+	const fallButtons = SNOWFALL_INTENSITIES.map( fall => {
+
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.textContent = SNOWFALL_LABELS[ fall ];
+		button.addEventListener( 'click', () => store.set( { snowfall: fall } ) );
+		$( '#fall-presets' ).append( button );
+		return { fall, button };
+
+	} );
+	store.subscribe( s => {
+
+		for ( const { fall, button } of fallButtons ) button.setAttribute( 'aria-pressed', String( fall === s.snowfall ) );
+
+	} );
 	store.subscribe( s => {
 
 		slider.value = String( s.snowDepthCm );
@@ -383,6 +419,7 @@ const reporter = createReporter( () => {
 // ─── loop ───────────────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 const drawingBuffer = new THREE.Vector2();
+const eyePosition = new THREE.Vector3();
 
 renderer.setAnimationLoop( () => {
 
@@ -433,6 +470,8 @@ renderer.setAnimationLoop( () => {
 	city.update( views );
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
 	roofSnow.update();
+	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
+	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
 	updateSnowLabel();
 	updateStatus( dt );
 	renderer.render( scene, camera );
