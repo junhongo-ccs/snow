@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { MAX_DEPTH_CM, SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type ScenarioStore } from '../domain/snow/scenario-store';
 
 // The snow in VR (M02 on the Quest): hold A on the right controller to deepen it, B to make it
-// shallower; X on the left steps the falling snow through off, light, moderate and heavy (M05).
-// A card over the left hand says the depth and the fall, and that it is a scenario (spec F06:
-// always on screen; the PC's panel isn't seen in VR). The feet ride on the snow as it changes
-// (M10).
+// shallower; X on the left steps the falling snow through off, light, moderate and heavy (M05);
+// the right grip switches the virtual clearance of the roads on and off (M06). A card over the left
+// hand says the depth, the fall and the clearance, and that it is a scenario (spec F06: always on
+// screen; the PC's panel isn't seen in VR). The feet ride on the snow as it changes (M10).
 
 const RATE_CM = 100; // cm/s while A or B is held: 0 → 300 cm in 3 s
 
@@ -15,7 +15,7 @@ const DEG = Math.PI / 180;
 const HAND_DISTANCE = 0.4; // m
 const FONT_PX = 40; // canvas px of the text
 const PX_PER_M = FONT_PX / ( HAND_DISTANCE * Math.tan( 1.2 * DEG ) );
-const CARD_PX = { width: 640, height: 128 };
+const CARD_PX = { width: 800, height: 184 };
 
 export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	renderer: THREE.WebGLRenderer,
@@ -45,8 +45,10 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	function draw( cm: number, fps: number ) {
 
 		const fall = SNOWFALL_LABELS[ store.get().snowfall ];
-		if ( `${ cm }/${ fall }/${ fps }` === shown ) return;
-		shown = `${ cm }/${ fall }/${ fps }`;
+		const clearance = store.get().clearance;
+		const key = `${ cm }/${ fall }/${ clearance }/${ fps }`;
+		if ( key === shown ) return;
+		shown = key;
 		ctx.clearRect( 0, 0, canvas.width, canvas.height );
 		ctx.fillStyle = 'rgba(22, 28, 36, 0.85)';
 		ctx.beginPath();
@@ -56,9 +58,10 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 		ctx.textBaseline = 'middle';
 		ctx.font = `bold ${ FONT_PX }px system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif`;
 		ctx.fillText( `仮想シナリオ：積雪 ${ cm } cm・降雪 ${ fall }`, 24, 40 );
+		ctx.fillText( clearance ? '仮想除雪 入（広い車道・模式）' : '仮想除雪 切', 24, 92 );
 		ctx.font = `${ FONT_PX }px system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif`;
 		ctx.fillStyle = '#a3afbc';
-		ctx.fillText( `A / B 押し続け: 積雪　X: 降雪　${ fps } fps`, 24, 92 );
+		ctx.fillText( `A/B: 積雪　X: 降雪　右グリップ: 除雪　${ fps } fps`, 24, 146 );
 		texture.needsUpdate = true;
 
 	}
@@ -90,6 +93,7 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	// value here, and give the store whole centimeters.
 	let held: number | null = null;
 	let xWasDown = false;
+	let gripWasDown = false;
 	// Frames per second, for seeing on the headset how it runs (M09), shown every half second.
 	let frames = 0, elapsed = 0, fps = 0;
 
@@ -106,6 +110,10 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 
 				if ( src.gamepad.buttons[ 4 ]?.pressed ) direction += 1;
 				if ( src.gamepad.buttons[ 5 ]?.pressed ) direction -= 1;
+				// buttons[1] is the grip (squeeze).
+				const gripDown = !! src.gamepad.buttons[ 1 ]?.pressed;
+				if ( gripDown && ! gripWasDown ) store.set( { clearance: ! store.get().clearance } );
+				gripWasDown = gripDown;
 
 			}
 

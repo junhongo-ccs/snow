@@ -13,7 +13,7 @@ flowchart TB
     P[PLATEAU 渋谷区 2025<br/>建物 LOD2 3D Tiles]
     D[地理院 1m DEM<br/>dem1a_png]
     C[渋谷の設定<br/>中心座標・groundHeight・ジオイド高]
-    R[PLATEAU 道路 LOD3<br/>仮想除雪に使うか G5 で判断]
+    R[PLATEAU 道路 LOD2 MVT<br/>車道の面 → 除雪マスク PNG]
   end
 
   subgraph CORE[naisui-3d から写して削る]
@@ -113,7 +113,7 @@ UI は ScenarioStore だけを操作し、描画の中身には直接触れな�
 | M10 SnowGrounding | 地表・建物・雪面から足元の高さを決める | PC の地上視点と VR で雪面に立てる |
 | M04 SnowMaterial | 雪の色・質感・陰影 | ほかの機能を変えずに見た目だけ変えられる |
 | M05 SnowfallEffect | 降雪粒子・風 | OFF にすると処理負荷が下がる |
-| M06 ClearanceMask | 仮想除雪の領域 | 道路だけ雪を除ける（将来） |
+| M06 ClearanceMask | 仮想除雪の領域・雪の壁 | 幅 5.5m 以上の車道だけ雪を除ける（`?clear=1`） |
 | M07 CameraExperience | 俯瞰・地上の視点、視点の保存（naisui-3d の `street.ts` が元） | 同じ視点のまま 0cm と設定値を見比べられる |
 | M08 XRAdapter | Quest 3 の入出力・移動 | VR の中でもタイルの読み込みと移動が続く |
 | M09 CaptureDiagnostics | FPS・タイル・メモリの表示（naisui-3d の `vr-debug.ts` が元） | G2・G4 の計測値を取れる |
@@ -168,7 +168,7 @@ flowchart LR
 2. **G2**: `SnowSurfaceModel` を単独で作り、2つの方式を比べる。0/50/150/300cm を同じ位置で撮ったキャプチャと計測値を出す。
 3. **G3**: `SnowGrounding`、`CameraExperience`（同視点比較）、WebXR だけを調整する。`Scheduler.setXRSession(session)` と XR カメラの変換は残す。
 4. **G4**: three.js 向けの降雪と質感を独立して加える。Cesium 向けコードをそのまま移すことは前提にしない。
-5. **G5**: 道路 LOD3 が使えるかを確かめてから、仮想除雪を検討する。
+5. **G5**: 道路 LOD2（ベクトルタイル）の車道の面で、仮想除雪を実装した（2026-12-07、PC で確認。Quest 3 での計測が残る）。
 
 各 Gate で **変更ファイル、採用理由、性能計測、未解決課題、戻し方** を記録する。
 

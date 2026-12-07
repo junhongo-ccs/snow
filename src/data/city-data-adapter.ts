@@ -189,9 +189,22 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	const point = new THREE.Vector3();
 	function groundHeightAt( x: number, z: number ): number | null {
 
+		return loadedGroundHeightAt( x, z ) ?? raycastGround( x, z );
+
+	}
+
+	// The same from the loaded elevation data only, never a raycast: null where none is loaded.
+	// For many points at once (the clearance's snow walls).
+	function loadedGroundHeightAt( x: number, z: number ): number | null {
+
 		const { lat, lon } = coords.toLatLon( point.set( x, 0, z ) );
 		const elevation = elevationAt( lat, lon );
-		if ( elevation !== null ) return coords.toLocal( lat, lon, elevation ).y;
+		return elevation === null ? null : coords.toLocal( lat, lon, elevation ).y;
+
+	}
+
+	function raycastGround( x: number, z: number ): number | null {
+
 		down.ray.origin.set( x, 5000, z );
 		return down.intersectObject( terrain.group, true )[ 0 ]?.point.y ?? null;
 
@@ -239,7 +252,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
 
 }
 

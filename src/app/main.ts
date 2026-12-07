@@ -17,6 +17,7 @@ import { createLoadingBar } from './loading-bar';
 import { createTrafficSignals } from '../data/traffic-signals';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type SnowfallIntensity } from '../domain/snow/scenario-store';
+import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type ClearanceWalls } from '../domain/snow/clearance-mask';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
@@ -24,6 +25,7 @@ import './style.css';
 // is M01's (src/data), the snow and the scenario src/domain/snow, VR src/xr.
 //   ?snow=<cm>            the snow's depth, 0–300 (default 0); kept up to date as it changes
 //   ?fall=low|medium|high falling snow (default none); kept up to date too
+//   ?clear=1              the wide roadways cleared of snow, virtually (M06); kept up to date too
 //   ?snowMethod=lift|layer how the snow is drawn (snow-surface.ts; Gate G2 compares the two)
 //   ?view=o,x,y,z,tx,ty,tz  the view from above: camera and the point it looks at (scene meters)
 //   ?view=s,x,z,yaw,pitch   the view from the street: where, and which way (degrees)
@@ -88,6 +90,7 @@ const bridgeSnow = addRoofSnow( { tiles: city.bridges, snow, toScene: coords.wor
 const store = createScenarioStore( {
 	snowDepthCm: Number( params.get( 'snow' ) ) || 0,
 	snowfall: ( params.get( 'fall' ) ?? 'off' ) as SnowfallIntensity,
+	clearance: params.get( 'clear' ) === '1',
 } );
 snow.jumpToDepthMeters( store.get().snowDepthCm / 100 );
 store.subscribe( ( s, previous ) => {
@@ -109,7 +112,43 @@ store.subscribe( s => {
 	else url.searchParams.delete( 'snow' );
 	if ( s.snowfall !== 'off' ) url.searchParams.set( 'fall', s.snowfall );
 	else url.searchParams.delete( 'fall' );
+	if ( s.clearance ) url.searchParams.set( 'clear', '1' );
+	else url.searchParams.delete( 'clear' );
 	history.replaceState( null, '', url );
+
+} );
+
+// The virtual clearance (M06): the mask of the wide roadways, loaded beside the city, then the
+// snow layer cut by it and walls of snow along its edges, while the scenario says so. Until it is
+// in, nothing is cleared.
+let clearanceMask: ClearanceMask | null = null;
+let clearanceWalls: ClearanceWalls | null = null;
+const clearedAt = ( x: number, z: number ) => !! clearanceMask && store.get().clearance && clearanceMask.clearedAt( x, z );
+function applyClearance() {
+
+	const on = store.get().clearance && !! clearanceMask && snowMethod === 'layer';
+	snow.setClearanceMask( on ? clearanceMask : null );
+	clearanceWalls?.setEnabled( on );
+
+}
+
+loadClearanceMask( { coords, site } ).then( mask => {
+
+	clearanceMask = mask;
+	clearanceWalls = createClearanceWalls( {
+		mask, snow, scene,
+		terrain: city.terrain as unknown as THREE.EventDispatcher<{ 'tiles-load-end': object }>,
+		groundHeightAt: ( x, z ) => city.loadedGroundHeightAt( x, z ),
+	} );
+	applyClearance();
+
+} ).catch( error => console.error( '仮想除雪のマスクを読み込めませんでした', error ) );
+store.subscribe( ( s, previous ) => {
+
+	if ( s.clearance === previous.clearance && s !== previous ) return;
+	applyClearance();
+	// The floor moves at once under someone standing in VR on a cleared road: take them with it.
+	if ( s !== previous ) locomotion.settle();
 
 } );
 
@@ -167,7 +206,8 @@ function vrStartPose(): Pose {
 	// Stand on the snow, not in it: deeper than eye height, the eyes would be under its surface,
 	// which isn't drawn from below. From the known elevation, not a raycast: right after entering
 	// only coarse tiles are in, and their surface can be meters off. M10 takes over from there.
-	position.y += snow.currentDepthMeters();
+	// On a cleared road, on the road.
+	if ( ! clearedAt( position.x, position.z ) ) position.y += snow.currentDepthMeters();
 	// The rig looks along -z (north) at yaw 0, and turns counterclockwise seen from above.
 	return { position, yaw: Math.atan2( - toward.x, - toward.z ) };
 
@@ -188,7 +228,7 @@ initXREntry( {
 } );
 
 // Walking in VR (M08), with the feet on the snow (M10).
-const grounding = createSnowGrounding( { city, snow } );
+const grounding = createSnowGrounding( { city, snow, clearedAt } );
 const locomotion = createXRLocomotion( { renderer, camera, rig, grounding, bounds: coords.bounds, startPose: vrStartPose } );
 
 // The depth in VR: A / B on the right controller, and a card over the left hand (M02).
@@ -388,6 +428,24 @@ $( '#snow-method' ).textContent = snowMethod === 'lift' ? '地面を持ち上げ
 		for ( const { fall, button } of fallButtons ) button.setAttribute( 'aria-pressed', String( fall === s.snowfall ) );
 
 	} );
+	// The virtual clearance (M06): off / on. 'lift' has no layer to cut.
+	const clearButtons = [ false, true ].map( on => {
+
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.textContent = on ? '入' : '切';
+		button.disabled = snowMethod !== 'layer';
+		button.addEventListener( 'click', () => store.set( { clearance: on } ) );
+		$( '#clear-presets' ).append( button );
+		return { on, button };
+
+	} );
+	store.subscribe( s => {
+
+		for ( const { on, button } of clearButtons ) button.setAttribute( 'aria-pressed', String( on === s.clearance ) );
+		$( '#clear-note' ).hidden = ! s.clearance;
+
+	} );
 	store.subscribe( s => {
 
 		slider.value = String( s.snowDepthCm );
@@ -402,7 +460,8 @@ let shownLabel = '';
 function updateSnowLabel() {
 
 	const cm = Math.round( snow.currentDepthMeters() * 100 );
-	const label = comparing ? `${ cm } cm（比較中・雪なし）` : `${ cm } cm`;
+	const cleared = store.get().clearance && snowMethod === 'layer' ? '・車道を仮想除雪' : '';
+	const label = comparing ? `${ cm } cm（比較中・雪なし）` : `${ cm } cm${ cleared }`;
 	if ( label === shownLabel ) return;
 	shownLabel = label;
 	$( '#snow-depth' ).textContent = label;
@@ -429,6 +488,8 @@ const reporter = createReporter( () => {
 		buildings: plainBuildings ? 'plain' : `tex${ textureSize }`,
 		snowCm: Math.round( snow.currentDepthMeters() * 100 ),
 		snowMethod,
+		clearance: store.get().clearance,
+		wallTriangles: clearanceWalls?.triangles() ?? 0,
 		memoryMB: s.memoryMB,
 		refused: s.refused,
 		failed: s.failed,
@@ -494,6 +555,7 @@ renderer.setAnimationLoop( () => {
 	bridgeSnow.update();
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) signals.update( dt );
+	if ( loadingBar.done ) clearanceWalls?.update( dt ); // likewise
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
 	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
 	updateSnowLabel();

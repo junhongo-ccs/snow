@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { TilesRenderer } from '3d-tiles-renderer/three';
+import type { ClearanceMask } from './clearance-mask';
 
 // M03 SnowSurfaceModel: an even layer of snow, `depth` meters above the ground everywhere
 // (spec F02: relative to the ground, not a level surface). Two ways to draw it, to compare at
@@ -18,7 +19,11 @@ import type { TilesRenderer } from '3d-tiles-renderer/three';
 // rather than jumping (and, with M10, so does a user standing on it).
 //
 // Buildings stand on the ground as solid boxes, so where the snow passes inside them their walls
-// hide it. Roofs get no snow (spec F02: the MVP is an even layer on the ground).
+// hide it. Roofs take their snow in roof-snow.ts.
+//
+// The virtual clearance (M06, clearance-mask.ts): with a mask set, the layer leaves out what lies
+// over it, per pixel (the terrain's mesh is meters coarse, a road isn't). 'layer' only: 'lift' has
+// no layer to cut, and ignores it.
 
 export type SnowMethod = 'lift' | 'layer';
 
@@ -29,6 +34,7 @@ export type SnowSurface = {
 	targetDepthMeters(): number,
 	currentDepthMeters(): number, // the snow's height now (M10 stands the user on it)
 	update( dt: number ): void, // call after the tiles' update, just before rendering
+	setClearanceMask( mask: ClearanceMask | null ): void, // the cleared roads, or none (M06)
 	// The snow's depth now in meters, how white it makes what it covers (0..1, full by
 	// COVER_DEPTH) and its color, for other surfaces that take snow (roof-snow.ts). Shared
 	// uniforms: read, don't write.
@@ -38,7 +44,7 @@ export type SnowSurface = {
 export const MAX_DEPTH = 3; // m (spec F02: 0–300 cm)
 const RATE = 1.5; // m/s: 0 → 300 cm in 2 s
 const COVER_DEPTH = 0.2; // m: 'lift' whitens the ground fully by this depth
-const MIN_VISIBLE = 0.01; // m: below this, 'layer' hides the layer (it would fight the ground)
+export const MIN_VISIBLE = 0.01; // m: below this, 'layer' hides the layer (it would fight the ground)
 // Under the scene's lights (hemisphere 2.2 + sun 1.6) a near-white Lambert surface goes past 1
 // and clips to flat white everywhere, slopes and edges lost. This base lights to about 0.9 on
 // level ground in the sun. The real look is M04's.
@@ -55,6 +61,12 @@ export function createSnowSurface( { terrain, method, scene }: {
 		snowLift: { value: 0 }, // m above the ground
 		snowCover: { value: 0 }, // 0..1, how white the lifted ground is ('lift')
 		snowColor: { value: SNOW_COLOR },
+	};
+	// The clearance (M06), for the layers only: on or off, the mask, and scene ( x, z ) → its uv.
+	const clearance = {
+		clearOn: { value: 0 },
+		clearMap: { value: new THREE.DataTexture( new Uint8Array( 1 ), 1, 1, THREE.RedFormat ) as THREE.Texture },
+		clearUv: { value: new THREE.Matrix3() },
 	};
 	let target = 0;
 	let current = 0;
@@ -75,6 +87,26 @@ export function createSnowSurface( { terrain, method, scene }: {
 			shader.vertexShader = shader.vertexShader
 				.replace( '#include <common>', '#include <common>\nuniform float snowLift;' )
 				.replace( '#include <displacementmap_vertex>', '#include <displacementmap_vertex>\ntransformed += normalize( objectNormal ) * snowLift;' );
+			if ( ! cover ) {
+
+				// The layer: left out over the cleared roads, where the scene point's ( x, z ) falls
+				// on the mask (M06).
+				Object.assign( shader.uniforms, clearance );
+				shader.vertexShader = shader.vertexShader
+					.replace( '#include <common>', '#include <common>\nvarying vec2 vSnowXZ;' )
+					.replace( '#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSnowXZ = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
+				shader.fragmentShader = shader.fragmentShader
+					.replace( '#include <common>', '#include <common>\nvarying vec2 vSnowXZ;\nuniform float clearOn;\nuniform sampler2D clearMap;\nuniform mat3 clearUv;' )
+					.replace( '#include <clipping_planes_fragment>', [
+						'#include <clipping_planes_fragment>',
+						'if ( clearOn > 0.5 ) {',
+						'	vec2 clearAt = ( clearUv * vec3( vSnowXZ, 1.0 ) ).xy;',
+						'	if ( clearAt == clamp( clearAt, 0.0, 1.0 ) && texture2D( clearMap, clearAt ).r >= 0.5 ) discard;',
+						'}',
+					].join( '\n' ) );
+
+			}
+
 			if ( cover ) {
 
 				shader.fragmentShader = shader.fragmentShader
@@ -201,6 +233,14 @@ export function createSnowSurface( { terrain, method, scene }: {
 		},
 		targetDepthMeters: () => target,
 		currentDepthMeters: () => current,
+		setClearanceMask( mask ) {
+
+			clearance.clearOn.value = mask && method === 'layer' ? 1 : 0;
+			if ( ! mask ) return;
+			clearance.clearMap.value = mask.texture;
+			clearance.clearUv.value.copy( mask.uvFromScene );
+
+		},
 		update( dt ) {
 
 			if ( current !== target ) {

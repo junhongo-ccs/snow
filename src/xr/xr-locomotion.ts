@@ -15,7 +15,8 @@ import type { Pose } from './xr-entry';
 // The feet stay on the floor M10 gives: the snow, or a roof. Standing on it, the user goes up and
 // down with it as the snow deepens or melts; risen into the air (right stick), the user stays
 // there until sinking back to it. Movement stops at the bounds, so the user can't drift off the
-// town.
+// town. When the scenario moves the floor at once (the clearance switched on or off), a standing
+// user goes with it (`settle`): pressing the button is asking to move.
 
 const WALK_SPEED = 5; // m/s at street level. naisui-3d's 15 crosses a city; this walks a crossing.
 const BOOST = 4;
@@ -41,6 +42,7 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 	let footing: Footing | null = null;
 	let sinceMeasure = Infinity;
 	let standing = true;
+	let settling = false; // stand on the next floor measured, however far it is
 
 	// True on the frame a button goes down.
 	function pressed( key: string, gp: Gamepad, index: number ) {
@@ -59,6 +61,17 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 		footing = null;
 		sinceMeasure = Infinity;
 		standing = true;
+		settling = false;
+
+	}
+
+	// The floor has moved under a standing user, by the scenario: measure again and stand on it.
+	function settle() {
+
+		if ( ! standing ) return;
+		footing = null;
+		sinceMeasure = Infinity;
+		settling = true;
 
 	}
 
@@ -121,6 +134,13 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 		rig.position.y += lift * speed;
 		bounds.clampPoint( rig.position, rig.position );
 
+		if ( Number.isFinite( floor ) && settling ) {
+
+			rig.position.y = floor;
+			settling = false;
+
+		}
+
 		if ( Number.isFinite( floor ) ) {
 
 			// Never below the floor: sinking stops at it, walking into rising snow climbs it.
@@ -152,6 +172,6 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 
 	}
 
-	return { update };
+	return { update, settle };
 
 }

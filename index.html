@@ -15,6 +15,9 @@
 				<div id="snow-presets" class="presets" role="group" aria-label="積雪深のプリセット"></div>
 				<span class="control-label">降雪</span>
 				<div id="fall-presets" class="presets" role="group" aria-label="降雪の強さ"></div>
+				<span class="control-label">仮想除雪</span>
+				<div id="clear-presets" class="presets" role="group" aria-label="仮想除雪"></div>
+				<p id="clear-note" class="note" hidden>PLATEAU の道路データの形で、幅 5.5m 以上の車道の雪を除いた想定です。実際の除雪計画や実績ではありません。</p>
 			</div>
 			<div class="view-control">
 				<button id="view-toggle" type="button">地上から見る</button>
@@ -28,7 +31,7 @@
 			<p id="status-detail" class="note"></p>
 			<p id="status-errors" class="error" role="alert" hidden></p>
 			<p id="view-hint" class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
-			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で降雪を切り替える</p>
+			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で降雪を切り替える・右グリップで仮想除雪を切り替える</p>
 		</aside>
 
 		<div id="loading" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -38,7 +41,7 @@
 		</div>
 
 		<footer id="attribution">
-			出典: <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">国土交通省 PLATEAU</a>
+			出典: <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">国土交通省 PLATEAU</a>（建物・橋梁・道路）
 			／ <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>
 			／ 信号の位置 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors
 		</footer>
