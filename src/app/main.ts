@@ -12,6 +12,7 @@ import { createXRLocomotion } from '../xr/xr-locomotion';
 import { createScenarioStore, DEPTH_PRESETS_CM, MAX_DEPTH_CM } from '../domain/snow/scenario-store';
 import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
+import { createStreetView } from '../experience/street-view';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
@@ -19,6 +20,9 @@ import './style.css';
 // is M01's (src/data), the snow and the scenario src/domain/snow, VR src/xr.
 //   ?snow=<cm>            the snow's depth, 0–300 (default 0); kept up to date as it changes
 //   ?snowMethod=lift|layer how the snow is drawn (snow-surface.ts; Gate G2 compares the two)
+//   ?view=o,x,y,z,tx,ty,tz  the view from above: camera and the point it looks at (scene meters)
+//   ?view=s,x,z,yaw,pitch   the view from the street: where, and which way (degrees)
+//                         (both kept up to date as the view moves, spec F06)
 //   ?base=photo|pale|std  the map over the ground (default: the aerial photo)
 //   ?bldg=plain           untextured LOD2 buildings, to compare their weight (Gate G1)
 //   ?tex=<px>             the textured buildings' largest texture side (default 1024; the data's
@@ -164,6 +168,117 @@ const locomotion = createXRLocomotion( { renderer, camera, rig, grounding, bound
 // The depth in VR: A / B on the right controller, and a card over the left hand (M02).
 const xrSnow = createXRSnowControl( { renderer, rig, store, currentDepthCm: () => snow.currentDepthMeters() * 100 } );
 
+// ─── the view from the street, and comparing without snow (M07) ─────────────
+const street = createStreetView( {
+	camera, controls, canvas: renderer.domElement, grounding, bounds: coords.bounds,
+	groundAtRay: ray => city.groundAtRay( ray ),
+} );
+
+const viewButton = $<HTMLButtonElement>( '#view-toggle' );
+function renderViewUI() {
+
+	viewButton.textContent = street.active ? '上から見る' : '地上から見る';
+	$( '#view-hint' ).textContent = street.active
+		? 'ドラッグで見回す・W A S D（矢印キー）で歩く、Shift で速く・地面をクリックでそこへ移動'
+		: '左ドラッグで回す・右ドラッグで動かす・ホイールで近づく';
+
+}
+
+viewButton.addEventListener( 'click', () => {
+
+	if ( street.active ) street.leave();
+	else street.enter();
+	renderViewUI();
+
+} );
+
+// Spec F06: the same view without snow, while the button or C is held. The snow jumps to 0 and
+// back, and on the street the feet stay put, so the view doesn't move.
+let comparing = false;
+function compare( on: boolean ) {
+
+	if ( on === comparing ) return;
+	comparing = on;
+	street.hold( on );
+	snow.jumpToDepthMeters( on ? 0 : store.get().snowDepthCm / 100 );
+	$( '#compare' ).setAttribute( 'aria-pressed', String( on ) );
+	document.body.classList.toggle( 'comparing', on );
+
+}
+
+const compareButton = $<HTMLButtonElement>( '#compare' );
+compareButton.addEventListener( 'pointerdown', e => {
+
+	compareButton.setPointerCapture( e.pointerId );
+	compare( true );
+
+} );
+for ( const type of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) compareButton.addEventListener( type, () => compare( false ) );
+compareButton.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'Space' || e.code === 'Enter' ) {
+
+		e.preventDefault();
+		compare( true );
+
+	}
+
+} );
+compareButton.addEventListener( 'keyup', () => compare( false ) );
+window.addEventListener( 'keydown', e => {
+
+	const t = e.target instanceof Element ? e.target : null;
+	if ( e.code === 'KeyC' && ! e.repeat && ! t?.closest( 'input, select, textarea' ) && ! e.ctrlKey && ! e.metaKey && ! e.altKey ) compare( true );
+
+} );
+window.addEventListener( 'keyup', e => {
+
+	if ( e.code === 'KeyC' ) compare( false );
+
+} );
+window.addEventListener( 'blur', () => compare( false ) );
+
+// The view in the URL, so a link opens the same view (spec F06: conditions that can be
+// reproduced). Read once on opening; written as the view moves, now and then.
+{
+
+	const view = params.get( 'view' )?.split( ',' );
+	const n = view?.slice( 1 ).map( Number ) ?? [];
+	if ( view?.[ 0 ] === 'o' && n.length === 6 && n.every( Number.isFinite ) ) {
+
+		camera.position.set( n[ 0 ], n[ 1 ], n[ 2 ] );
+		controls.target.set( n[ 3 ], n[ 4 ], n[ 5 ] );
+		controls.update();
+
+	} else if ( view?.[ 0 ] === 's' && n.length === 4 && n.every( Number.isFinite ) ) {
+
+		street.standAt( n[ 0 ], n[ 1 ], n[ 2 ], n[ 3 ] );
+
+	}
+
+	renderViewUI();
+
+}
+
+const round = ( v: number ) => Math.round( v * 10 ) / 10;
+let sinceViewURL = 0;
+let lastView = '';
+function keepViewInURL( dt: number ) {
+
+	sinceViewURL += dt;
+	if ( sinceViewURL < 0.5 || street.gliding || renderer.xr.isPresenting ) return;
+	sinceViewURL = 0;
+	const view = street.active
+		? [ 's', round( street.feet.x ), round( street.feet.z ), Math.round( street.facing.yaw ), Math.round( street.facing.pitch ) ].join( ',' )
+		: [ 'o', ...camera.position.toArray().map( round ), ...controls.target.toArray().map( round ) ].join( ',' );
+	if ( view === lastView ) return;
+	lastView = view;
+	const url = new URL( location.href );
+	url.searchParams.set( 'view', view );
+	history.replaceState( null, '', url );
+
+}
+
 // The headset's view at the start point, roughly: eye height, field of view, resolution.
 const XR_RESOLUTION = 1800; // px per eye, for picking the tiles' detail in VR
 const EYE_HEIGHT = 1.6; // m
@@ -226,13 +341,14 @@ $( '#snow-method' ).textContent = snowMethod === 'lift' ? '地面を持ち上げ
 
 }
 // F06: the depth on screen at all times, said to be a scenario.
-let shownDepth = -1;
+let shownLabel = '';
 function updateSnowLabel() {
 
 	const cm = Math.round( snow.currentDepthMeters() * 100 );
-	if ( cm === shownDepth ) return;
-	shownDepth = cm;
-	$( '#snow-depth' ).textContent = `${ cm } cm`;
+	const label = comparing ? `${ cm } cm（比較中・雪なし）` : `${ cm } cm`;
+	if ( label === shownLabel ) return;
+	shownLabel = label;
+	$( '#snow-depth' ).textContent = label;
 
 }
 
@@ -245,7 +361,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 // Handles for poking at the scene from the dev-tools console.
-if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store } } );
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store, street } } );
 
 // Figures for measuring on a Quest, printed by the dev server (src/diagnostics/report.ts).
 const reporter = createReporter( () => {
@@ -278,6 +394,12 @@ renderer.setAnimationLoop( () => {
 		locomotion.update( dt );
 		xrSnow.update( dt );
 
+	} else if ( street.active ) {
+
+		street.update( dt );
+		// Leaving ends when the rise does: the button then offers the street again.
+		if ( ! street.active ) renderViewUI();
+
 	} else {
 
 		controls.update();
@@ -285,6 +407,8 @@ renderer.setAnimationLoop( () => {
 		keepAboveGround( dt );
 
 	}
+
+	keepViewInURL( dt );
 
 	scene.updateMatrixWorld();
 	const views: View[] = [];

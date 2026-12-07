@@ -182,6 +182,15 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
+	// Where a ray (a click) first meets the ground or a building, or null. For a click now and then:
+	// the terrain's raycast takes a few ms.
+	function groundAtRay( ray: THREE.Raycaster ): THREE.Vector3 | null {
+
+		const targets = [ terrain.group, ...( buildings.group.visible ? buildings.group.children : [] ) ];
+		return ray.intersectObjects( targets, true )[ 0 ]?.point.clone() ?? null;
+
+	}
+
 	function setBuildingsVisible( on: boolean ) {
 
 		buildings.group.visible = on;
@@ -199,7 +208,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, update, status, setCacheBudget, groundHeightAt, roofBelow, setBuildingsVisible, dispose };
+	return { terrain, buildings, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
 
 }
 

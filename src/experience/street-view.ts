@@ -1,0 +1,286 @@
+import * as THREE from 'three';
+import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { Footing, SnowGrounding } from '../domain/snow/snow-grounding';
+
+// Part of M07 CameraExperience: looking around from the street on a PC. From naisui-3d
+// (street.ts), without the phone's orientation sensor (phones come later, spec 1).
+//
+// "地上から見る" comes down from the view above to eye height on the spot it was centered on,
+// facing the way it faced. A drag turns and tilts the view; W A S D or the arrow keys walk the way
+// it faces (Shift to hurry); a click on the ground walks there. "上から見る" rises back over the
+// spot, facing the same way.
+//
+// The feet stand on the snow, or a roof under it (M10): the floor is measured a few times a second
+// and the snow's depth added every frame, so the view rises and falls with the snow. While the
+// snow-free comparison is shown (`hold`), the feet stay where they are, so the view doesn't move
+// (spec F06: compare from the same camera position).
+
+const EYE_HEIGHT = 1.6; // m
+const WALK_SPEED = 4; // m/s; Shift: 4×
+const HURRY = 4;
+const WALK_TIME = 0.6; // s to glide to a clicked point
+const DRAG_TURN = 0.005; // rad per px
+const MEASURE_INTERVAL = 0.2; // s between measuring the floor under the feet
+const GLIDE_TIME = 1.2; // s to come down from the view above, and to rise back
+const RISE_DISTANCE = 250; // m from the spot, on leaving
+const RISE_PITCH = 50 * Math.PI / 180; // looking down, on leaving
+
+const KEYS: Record<string, [ number, number ]> = {
+	KeyW: [ 0, 1 ], ArrowUp: [ 0, 1 ], KeyS: [ 0, - 1 ], ArrowDown: [ 0, - 1 ],
+	KeyA: [ - 1, 0 ], ArrowLeft: [ - 1, 0 ], KeyD: [ 1, 0 ], ArrowRight: [ 1, 0 ],
+};
+
+type Glide = { fromPosition: THREE.Vector3, fromQuaternion: THREE.Quaternion, toPosition: THREE.Vector3, toQuaternion: THREE.Quaternion, t: number, done?: () => void };
+
+export function createStreetView( { camera, controls, canvas, grounding, bounds, groundAtRay }: {
+	camera: THREE.PerspectiveCamera,
+	controls: OrbitControls,
+	canvas: HTMLElement,
+	grounding: SnowGrounding,
+	bounds: THREE.Box3,
+	groundAtRay: ( ray: THREE.Raycaster ) => THREE.Vector3 | null, // where a click lands
+} ) {
+
+	let active = false;
+	let holding = false;
+	const feet = new THREE.Vector3();
+	let yaw = 0, pitch = 0; // turned left from north; up from level
+	let footing: Footing | null = null;
+	let sinceMeasure = Infinity;
+	let walk: { from: THREE.Vector3, to: THREE.Vector3, t: number } | null = null;
+	let glide: Glide | null = null;
+	const keys = new Set<string>();
+	let hurry = false;
+
+	const euler = new THREE.Euler( 0, 0, 0, 'YXZ' );
+	const facing = () => new THREE.Quaternion().setFromEuler( euler.set( pitch, yaw, 0, 'YXZ' ) );
+
+	function floorHere() {
+
+		if ( ! footing ) return null;
+		const floor = grounding.floor( footing );
+		return Number.isFinite( floor ) ? floor : null;
+
+	}
+
+	// Come down on the spot the view above is centered on, facing the way it faced.
+	function enter() {
+
+		if ( active ) return;
+		const { x, z } = controls.target;
+		feet.set( x, controls.target.y, z );
+		footing = grounding.measure( x, 5000, z );
+		feet.y = floorHere() ?? feet.y;
+		const toward = controls.target.clone().sub( camera.position );
+		yaw = Math.atan2( - toward.x, - toward.z );
+		pitch = 0;
+		sinceMeasure = 0;
+		walk = null;
+		controls.enabled = false;
+		active = true;
+		glide = {
+			fromPosition: camera.position.clone(), fromQuaternion: camera.quaternion.clone(),
+			toPosition: feet.clone().setY( feet.y + EYE_HEIGHT ), toQuaternion: facing(), t: 0,
+		};
+
+	}
+
+	// Rise back over the spot, facing the same way, and hand the view back to the orbit controls.
+	function leave() {
+
+		if ( ! active || glide ) return;
+		const forward = new THREE.Vector3( - Math.sin( yaw ), 0, - Math.cos( yaw ) );
+		const toPosition = feet.clone()
+			.addScaledVector( forward, - RISE_DISTANCE * Math.cos( RISE_PITCH ) )
+			.setY( feet.y + RISE_DISTANCE * Math.sin( RISE_PITCH ) );
+		const toQuaternion = new THREE.Quaternion().setFromRotationMatrix(
+			new THREE.Matrix4().lookAt( toPosition, feet, camera.up ),
+		);
+		const spot = feet.clone();
+		walk = null;
+		glide = {
+			fromPosition: camera.position.clone(), fromQuaternion: camera.quaternion.clone(),
+			toPosition, toQuaternion, t: 0,
+			done: () => {
+
+				active = false;
+				controls.target.copy( spot );
+				controls.enabled = true;
+				controls.update();
+
+			},
+		};
+
+	}
+
+	// Stand at a given spot and facing at once (opening a link to a street view, spec F06).
+	function standAt( x: number, z: number, yawDeg: number, pitchDeg: number ) {
+
+		feet.set( x, 0, z );
+		footing = grounding.measure( x, 5000, z );
+		feet.y = floorHere() ?? 0;
+		yaw = yawDeg * Math.PI / 180;
+		pitch = pitchDeg * Math.PI / 180;
+		controls.enabled = false;
+		controls.target.set( x, feet.y, z );
+		active = true;
+		glide = null;
+
+	}
+
+	function update( dt: number ) {
+
+		if ( ! active ) return;
+
+		if ( glide ) {
+
+			glide.t = Math.min( 1, glide.t + dt / GLIDE_TIME );
+			const k = glide.t * glide.t * ( 3 - 2 * glide.t );
+			camera.position.lerpVectors( glide.fromPosition, glide.toPosition, k );
+			camera.quaternion.slerpQuaternions( glide.fromQuaternion, glide.toQuaternion, k );
+			if ( glide.t === 1 ) {
+
+				const done = glide.done;
+				glide = null;
+				done?.();
+
+			}
+
+			return;
+
+		}
+
+		// Walking with the keys: forward is the way the view faces, level.
+		let mx = 0, my = 0;
+		for ( const key of keys ) {
+
+			mx += KEYS[ key ][ 0 ];
+			my += KEYS[ key ][ 1 ];
+
+		}
+
+		if ( ( mx || my ) && ! holding ) {
+
+			walk = null;
+			const forward = new THREE.Vector3( - Math.sin( yaw ), 0, - Math.cos( yaw ) );
+			const right = new THREE.Vector3( Math.cos( yaw ), 0, - Math.sin( yaw ) );
+			const step = forward.multiplyScalar( my ).addScaledVector( right, mx ).normalize()
+				.multiplyScalar( WALK_SPEED * ( hurry ? HURRY : 1 ) * dt );
+			feet.add( step ).clamp( bounds.min, bounds.max );
+
+		}
+
+		if ( walk && ! holding ) {
+
+			walk.t = Math.min( 1, walk.t + dt / WALK_TIME );
+			const k = walk.t * walk.t * ( 3 - 2 * walk.t );
+			feet.x = THREE.MathUtils.lerp( walk.from.x, walk.to.x, k );
+			feet.z = THREE.MathUtils.lerp( walk.from.z, walk.to.z, k );
+			if ( walk.t === 1 ) walk = null;
+
+		}
+
+		// Stand on the snow (or a roof's): measured a few times a second, the depth added each frame.
+		// Held still while the snow-free comparison is shown.
+		if ( ! holding ) {
+
+			sinceMeasure += dt;
+			if ( sinceMeasure >= MEASURE_INTERVAL ) {
+
+				sinceMeasure = 0;
+				footing = grounding.measure( feet.x, feet.y, feet.z );
+
+			}
+
+			const floor = floorHere();
+			if ( floor !== null ) feet.y += ( floor - feet.y ) * ( 1 - Math.exp( - dt * 10 ) );
+
+		}
+
+		camera.position.copy( feet ).setY( feet.y + EYE_HEIGHT );
+		camera.quaternion.copy( facing() );
+		controls.target.copy( feet ); // where "上から見る" will rise over, and what the URL keeps
+
+	}
+
+	// Walk to a clicked point on the ground or a roof.
+	const raycaster = new THREE.Raycaster();
+	const pointer = new THREE.Vector2();
+	function walkToClick( e: PointerEvent ) {
+
+		pointer.set( ( e.clientX / canvas.clientWidth ) * 2 - 1, - ( e.clientY / canvas.clientHeight ) * 2 + 1 );
+		raycaster.setFromCamera( pointer, camera );
+		const point = groundAtRay( raycaster );
+		if ( ! point ) return;
+		const to = point.clamp( bounds.min, bounds.max );
+		walk = { from: feet.clone(), to, t: 0 };
+
+	}
+
+	// A drag turns and tilts the view (the scene follows the mouse); a click walks.
+	let drag: { id: number, x: number, y: number, moved: number } | null = null;
+	canvas.addEventListener( 'pointerdown', e => {
+
+		if ( active && ! drag ) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+
+	} );
+	canvas.addEventListener( 'pointermove', e => {
+
+		if ( ! active || e.pointerId !== drag?.id || glide ) return;
+		const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+		drag.x = e.clientX;
+		drag.y = e.clientY;
+		drag.moved += Math.abs( dx ) + Math.abs( dy );
+		yaw += dx * DRAG_TURN;
+		pitch = THREE.MathUtils.clamp( pitch + dy * DRAG_TURN, - 1.4, 1.4 );
+
+	} );
+	canvas.addEventListener( 'pointerup', e => {
+
+		if ( e.pointerId !== drag?.id ) return;
+		const click = drag.moved < 6;
+		drag = null;
+		if ( active && click && ! glide && ! holding ) walkToClick( e );
+
+	} );
+	canvas.addEventListener( 'pointercancel', () => ( drag = null ) );
+
+	// Keys, only on the street, and not while typing in a field.
+	window.addEventListener( 'keydown', e => {
+
+		hurry = e.shiftKey;
+		const t = e.target instanceof Element ? e.target : null;
+		if ( ! active || ! KEYS[ e.code ] || t?.closest( 'input, select, textarea' ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		keys.add( e.code );
+		e.preventDefault(); // the arrows would scroll or move the slider
+
+	} );
+	window.addEventListener( 'keyup', e => {
+
+		hurry = e.shiftKey;
+		keys.delete( e.code );
+
+	} );
+	window.addEventListener( 'blur', () => keys.clear() );
+
+	return {
+		enter,
+		leave,
+		standAt,
+		update,
+		// Hold the feet still (the snow-free comparison is shown).
+		hold( on: boolean ) {
+
+			holding = on;
+			if ( ! on ) sinceMeasure = Infinity;
+
+		},
+		get active() { return active; },
+		get gliding() { return glide !== null; },
+		get facing() { return { yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI }; },
+		get feet() { return feet.clone(); },
+	};
+
+}
+
+export type StreetView = ReturnType<typeof createStreetView>;

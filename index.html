@@ -14,6 +14,10 @@
 				<input id="snow-slider" type="range" min="0" max="300" step="10" />
 				<div id="snow-presets" class="presets" role="group" aria-label="積雪深のプリセット"></div>
 			</div>
+			<div class="view-control">
+				<button id="view-toggle" type="button">地上から見る</button>
+				<button id="compare" type="button" aria-pressed="false" title="押しているあいだ、同じ視点で雪なしを表示（C キーでも）">雪なしと比べる（C）</button>
+			</div>
 			<dl>
 				<dt>雪</dt><dd id="snow-method"></dd>
 				<dt>建物</dt><dd>PLATEAU 渋谷区 2025 <span id="bldg-kind"></span></dd>
@@ -22,7 +26,7 @@
 			<p id="status-load" role="status">読み込み中</p>
 			<p id="status-detail" class="note"></p>
 			<p id="status-errors" class="error" role="alert" hidden></p>
-			<p class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
+			<p id="view-hint" class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
 			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす</p>
 		</aside>
 
