@@ -1,9 +1,8 @@
 import type { CityData } from '../../data/city-data-adapter';
 import type { SnowSurface } from './snow-surface';
 
-// M10 SnowGrounding: where the user's feet go, on the snow. The floor is the higher of
-//   - the ground plus the snow's depth now (the snow lies on the ground, spec F02), and
-//   - a roof (no snow on roofs in the MVP).
+// M10 SnowGrounding: where the user's feet go, on the snow. The floor is the higher of the ground
+// and a roof, plus the snow's depth now: the snow lies on both, as deep (spec F02; roof-snow.ts).
 // A roof lower than the snow's surface is buried, and the user stands on the snow above it.
 //
 // The ground and roof under the user are measured a few times a second (`measure`: the ground from
@@ -32,8 +31,8 @@ export function createSnowGrounding( { city, snow }: { city: CityData, snow: Sno
 	// The floor from a measured footing, with the snow as deep as it is now.
 	function floor( footing: Footing ): number {
 
-		const onSnow = footing.ground === null ? - Infinity : footing.ground + snow.currentDepthMeters();
-		return Math.max( onSnow, footing.roof ?? - Infinity );
+		const under = Math.max( footing.ground ?? - Infinity, footing.roof ?? - Infinity );
+		return under + snow.currentDepthMeters();
 
 	}
 

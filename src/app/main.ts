@@ -63,8 +63,8 @@ const city = createCityData( { site, coords, baseMap, plainBuildings, textureSiz
 const snowMethod: SnowMethod = params.get( 'snowMethod' ) === 'lift' ? 'lift' : 'layer';
 // Before the first update, so it sees every terrain tile as it loads.
 const snow = createSnowSurface( { terrain: city.terrain, method: snowMethod, scene } );
-// And on the roofs, whitening with the ground.
-addRoofSnow( { buildings: city.buildings, snow } );
+// And on the roofs: whitening, and a slab as thick as the snow on the ground.
+const roofSnow = addRoofSnow( { buildings: city.buildings, snow, toScene: coords.world.matrix } );
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
@@ -308,6 +308,7 @@ renderer.setAnimationLoop( () => {
 
 	city.update( views );
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
+	roofSnow.update();
 	updateSnowLabel();
 	updateStatus( dt );
 	renderer.render( scene, camera );
