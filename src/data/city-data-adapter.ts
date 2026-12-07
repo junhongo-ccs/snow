@@ -119,6 +119,31 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	const bridges = structures( site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
 	// Street furniture: 91 small tiles, each with its own texture (about 500 MB at 1024 px).
 	const furniture = structures( site.furniture, '都市設備', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
+	// Drawn only near the eye: thin poles and signs farther off can't be made out, and each furniture
+	// tile is a draw call or two of its own. With all of them drawn they took 179 of a frame's 312
+	// draw calls at the crossing (2026-12-07), and the Quest draws each eye apart.
+	const FURNITURE_RANGE = 150; // m
+	const furnitureSpheres = new WeakMap<THREE.Object3D, THREE.Sphere>();
+	const sphereBox = new THREE.Box3();
+	const eye = new THREE.Vector3();
+	function cullFurniture( from: THREE.Vector3 ) {
+
+		for ( const tile of furniture.group.children ) {
+
+			let sphere = furnitureSpheres.get( tile );
+			if ( ! sphere ) {
+
+				tile.updateMatrixWorld( true );
+				sphere = sphereBox.setFromObject( tile ).getBoundingSphere( new THREE.Sphere() );
+				furnitureSpheres.set( tile, sphere );
+
+			}
+
+			tile.visible = sphere.distanceToPoint( from ) < FURNITURE_RANGE;
+
+		}
+
+	}
 
 	const all = [ terrain, buildings, bridges, furniture ];
 	for ( const t of all ) coords.world.add( t.group );
@@ -153,6 +178,8 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 			t.update();
 
 		}
+
+		if ( views.length ) cullFurniture( eye.setFromMatrixPosition( views[ 0 ].camera.matrixWorld ) );
 
 	}
 

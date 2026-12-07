@@ -26,6 +26,7 @@ const FALL_SPEED = 1.0; // m/s, about a real snowflake's
 const FLAKE_SIZE = 0.06; // m across
 const HAZE_HEIGHT = 30; // m above the ground: the haze thins above this, in proportion
 const HAZE_COLOR = new THREE.Color( '#dfe5ea' );
+const MAX_POINT = 32; // px
 
 export function createSnowfall( { scene, groundHeightAt }: {
 	scene: THREE.Scene,
@@ -88,8 +89,10 @@ export function createSnowfall( { scene, groundHeightAt }: {
 				vAlpha = 1.0 - smoothstep( 0.35, 0.5, max( max( edge.x, edge.y ), edge.z ) );
 				vec4 mvPosition = viewMatrix * vec4( uEye + offset, 1.0 );
 				gl_Position = projectionMatrix * mvPosition;
-				// The flake's size on screen; at least a pixel and a half, so distant ones still show.
-				gl_PointSize = max( uSize * projectionMatrix[ 1 ][ 1 ] * uViewportHalfHeight / -mvPosition.z, 1.5 );
+				// The flake's size on screen; at least a pixel and a half, so distant ones still show,
+				// and at most MAX_POINT px, so a flake brushing the eye doesn't fill a large part of the
+				// view (the Quest is short of fill rate, and draws each eye apart).
+				gl_PointSize = clamp( uSize * projectionMatrix[ 1 ][ 1 ] * uViewportHalfHeight / -mvPosition.z, 1.5, ${ MAX_POINT.toFixed( 1 ) } );
 				#include <logdepthbuf_vertex>
 			}
 		`,

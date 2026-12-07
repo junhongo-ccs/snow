@@ -42,11 +42,11 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	card.visible = false;
 
 	let shown = '';
-	function draw( cm: number ) {
+	function draw( cm: number, fps: number ) {
 
 		const fall = SNOWFALL_LABELS[ store.get().snowfall ];
-		if ( `${ cm }/${ fall }` === shown ) return;
-		shown = `${ cm }/${ fall }`;
+		if ( `${ cm }/${ fall }/${ fps }` === shown ) return;
+		shown = `${ cm }/${ fall }/${ fps }`;
 		ctx.clearRect( 0, 0, canvas.width, canvas.height );
 		ctx.fillStyle = 'rgba(22, 28, 36, 0.85)';
 		ctx.beginPath();
@@ -58,7 +58,7 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 		ctx.fillText( `仮想シナリオ：積雪 ${ cm } cm・降雪 ${ fall }`, 24, 40 );
 		ctx.font = `${ FONT_PX }px system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif`;
 		ctx.fillStyle = '#a3afbc';
-		ctx.fillText( 'A / B 押し続け: 積雪　X: 降雪', 24, 92 );
+		ctx.fillText( `A / B 押し続け: 積雪　X: 降雪　${ fps } fps`, 24, 92 );
 		texture.needsUpdate = true;
 
 	}
@@ -90,6 +90,8 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	// value here, and give the store whole centimeters.
 	let held: number | null = null;
 	let xWasDown = false;
+	// Frames per second, for seeing on the headset how it runs (M09), shown every half second.
+	let frames = 0, elapsed = 0, fps = 0;
 
 	function update( dt: number ) {
 
@@ -135,7 +137,17 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 
 		}
 
-		draw( Math.round( currentDepthCm() ) );
+		frames ++;
+		elapsed += dt;
+		if ( elapsed >= 0.5 ) {
+
+			fps = Math.round( frames / elapsed );
+			frames = 0;
+			elapsed = 0;
+
+		}
+
+		draw( Math.round( currentDepthCm() ), fps );
 
 	}
 
