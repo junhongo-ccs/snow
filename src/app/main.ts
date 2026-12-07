@@ -73,8 +73,9 @@ const snow = createSnowSurface( { terrain: city.terrain, method: snowMethod, sce
 // Falling snow, and its haze (M05), as the scenario says.
 const snowfall = createSnowfall( { scene, groundHeightAt: ( x, z ) => city.groundHeightAt( x, z ) } );
 
-// And on the roofs: whitening, and a slab as thick as the snow on the ground.
-const roofSnow = addRoofSnow( { buildings: city.buildings, snow, toScene: coords.world.matrix } );
+// And on the roofs and bridge decks: whitening, and a slab as thick as the snow on the ground.
+const roofSnow = addRoofSnow( { tiles: city.buildings, snow, toScene: coords.world.matrix } );
+const bridgeSnow = addRoofSnow( { tiles: city.bridges, snow, toScene: coords.world.matrix } );
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
@@ -470,6 +471,7 @@ renderer.setAnimationLoop( () => {
 	city.update( views );
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
 	roofSnow.update();
+	bridgeSnow.update();
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
 	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
 	updateSnowLabel();

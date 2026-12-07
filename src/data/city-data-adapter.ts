@@ -9,7 +9,7 @@ import { createTerrain, maskTo, type BaseMapKey } from './terrain';
 import { TextureDownscalePlugin } from './texture-downscale-plugin';
 
 // M01 CityDataAdapter: the site's ground (GSI 1 m DEM with a map over it) and its PLATEAU
-// buildings, placed in the scene's frame, loaded only within the site's area. It knows nothing
+// buildings and bridges, placed in the scene's frame, loaded only within the site's area. It knows nothing
 // of snow; the snow modules read the ground from it (groundHeightAt) and draw over it.
 
 export type View = { camera: THREE.Camera, width: number, height: number };
@@ -72,39 +72,52 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	terrain.errorTarget = GROUND_DETAIL;
 	watchRootFailure( terrain, '地形' );
 
-	const buildings = new TilesRenderer( plainBuildings ? site.buildings.plain : site.buildings.textured );
-	buildings.registerPlugin( new GLTFExtensionsPlugin( { rtc: true, dracoLoader } ) );
-	if ( ! plainBuildings ) buildings.registerPlugin( new TextureDownscalePlugin( { maxSize: textureSize } ) );
-	maskTo( buildings, coords.loadArea() );
-	buildings.errorTarget = BUILDING_DETAIL;
-	watchRootFailure( buildings, '建物' );
-	buildings.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
+	// A PLATEAU structure tileset (buildings, bridges): within the area, its textures shrunk, its
+	// meshes indexed for raycasts, drawn matte or in plain gray.
+	function structures( url: string, what: string, plain: boolean, maxTexture: number ) {
 
-		const mesh = obj as THREE.Mesh;
-		if ( ! mesh.isMesh ) return;
-		mesh.geometry.computeBoundsTree();
-		if ( plainBuildings ) {
+		const tiles = new TilesRenderer( url );
+		tiles.registerPlugin( new GLTFExtensionsPlugin( { rtc: true, dracoLoader } ) );
+		if ( ! plain ) tiles.registerPlugin( new TextureDownscalePlugin( { maxSize: maxTexture } ) );
+		maskTo( tiles, coords.loadArea() );
+		tiles.errorTarget = BUILDING_DETAIL;
+		watchRootFailure( tiles, what );
+		tiles.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
 
-			mesh.material = plainBuilding;
-			return;
+			const mesh = obj as THREE.Mesh;
+			if ( ! mesh.isMesh ) return;
+			mesh.geometry.computeBoundsTree();
+			if ( plain ) {
 
-		}
+				mesh.material = plainBuilding;
+				return;
 
-		// PLATEAU 渋谷区 2025's textured materials come half metal (metalness 0.5, roughness 0.3).
-		// A metal shows what it reflects, and with no environment map here it reflects nothing:
-		// the walls drew at about half their brightness, near black (seen on the Quest,
-		// 2026-12-07). Walls are matte stone and glass seen in daylight, so draw them as such.
-		const material = mesh.material as THREE.MeshStandardMaterial;
-		if ( material.isMeshStandardMaterial ) {
+			}
 
-			material.metalness = 0;
-			material.roughness = 1;
+			// PLATEAU 渋谷区 2025's textured buildings come half metal (metalness 0.5, roughness 0.3).
+			// A metal shows what it reflects, and with no environment map here it reflects nothing:
+			// the walls drew at about half their brightness, near black (seen on the Quest,
+			// 2026-12-07). Walls and decks are matte stone, concrete and glass seen in daylight.
+			const material = mesh.material as THREE.MeshStandardMaterial;
+			if ( material.isMeshStandardMaterial ) {
 
-		}
+				material.metalness = 0;
+				material.roughness = 1;
 
-	} ) );
+			}
 
-	const all = [ terrain, buildings ];
+		} ) );
+		return tiles;
+
+	}
+
+	const buildings = structures( plainBuildings ? site.buildings.plain : site.buildings.textured, '建物', plainBuildings, textureSize );
+	// The bridges' tiles are a few hundred triangles each but carry a texture apiece: at 1024 px,
+	// 42 tiles held 241 MB (2026-12-07). They are gray concrete; 256 px keeps them to about 15 MB.
+	const BRIDGE_TEXTURE = 256;
+	const bridges = structures( site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
+
+	const all = [ terrain, buildings, bridges ];
 	for ( const t of all ) coords.world.add( t.group );
 
 	function setCacheBudget( budget: CacheBudget ) {
@@ -172,13 +185,18 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	// Height of the first roof below `fromY` at (x, z), or null. Only the buildings in view, through
-	// their meshes: the group's own raycast walks every cached tile.
+	// The structures in view, through their meshes: the groups' own raycast walks every cached tile.
+	function structuresInView() {
+
+		return [ buildings, bridges ].flatMap( t => ( t.group.visible ? t.group.children : [] ) );
+
+	}
+
+	// Height of the first roof or deck below `fromY` at (x, z), or null.
 	function roofBelow( x: number, fromY: number, z: number ): number | null {
 
-		if ( ! buildings.group.visible ) return null;
 		down.ray.origin.set( x, fromY, z );
-		return down.intersectObjects( buildings.group.children, true )[ 0 ]?.point.y ?? null;
+		return down.intersectObjects( structuresInView(), true )[ 0 ]?.point.y ?? null;
 
 	}
 
@@ -186,7 +204,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// the terrain's raycast takes a few ms.
 	function groundAtRay( ray: THREE.Raycaster ): THREE.Vector3 | null {
 
-		const targets = [ terrain.group, ...( buildings.group.visible ? buildings.group.children : [] ) ];
+		const targets = [ terrain.group, ...structuresInView() ];
 		return ray.intersectObjects( targets, true )[ 0 ]?.point.clone() ?? null;
 
 	}
@@ -208,7 +226,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
 
 }
 

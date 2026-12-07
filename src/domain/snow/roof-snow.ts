@@ -36,8 +36,8 @@ const PROBE = 0.05; // m outside the edge's middle
 const SAME_HEIGHT = 0.3; // m: a roof this little lower, or higher, counts as covering the edge
 const CELL = 2; // m: grid cells for finding the roof triangles near a point
 
-export function addRoofSnow( { buildings, snow, toScene }: {
-	buildings: TilesRenderer,
+export function addRoofSnow( { tiles, snow, toScene }: {
+	tiles: TilesRenderer, // buildings, or bridges: anything with faces that look up
 	snow: SnowSurface,
 	toScene: THREE.Matrix4, // the tiles' frame (ECEF) to the scene's (coordinates.ts, world.matrix)
 } ) {
@@ -257,7 +257,7 @@ export function addRoofSnow( { buildings, snow, toScene }: {
 
 	// After M01's own load-model listener, which sets the buildings' materials and indexes their
 	// meshes for raycasts (it was added first, and listeners run in order).
-	buildings.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => {
+	tiles.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => {
 
 		const meshes: THREE.Mesh[] = [];
 		model.traverse( obj => {
@@ -283,7 +283,7 @@ export function addRoofSnow( { buildings, snow, toScene }: {
 
 	// The slabs' geometry is made here, after the tile renderer collected the tile's own for
 	// disposal: dispose of it with the tile.
-	buildings.addEventListener( 'dispose-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
+	tiles.addEventListener( 'dispose-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
 
 		if ( obj.name === 'roof-snow-slab' ) ( obj as THREE.Mesh ).geometry.dispose();
 
