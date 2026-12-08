@@ -15,18 +15,21 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export type Pose = { position: THREE.Vector3, yaw: number }; // feet in scene meters; yaw 0 = north
 
-export function initXREntry( { renderer, camera, rig, controls, startPose, onSupported }: {
+export function initXREntry( { renderer, camera, rig, controls, startPose, onSupported, offer = true }: {
 	renderer: THREE.WebGLRenderer,
 	camera: THREE.PerspectiveCamera,
 	rig: THREE.Group,
 	controls: OrbitControls,
 	startPose: () => Pose,
 	onSupported: () => void, // a headset's browser: VR can be entered here
+	// false: no way into VR, even where the browser says it can (a phone: Android's Chrome says yes,
+	// but held in the hand there is nothing to see it with, 2026-12-08).
+	offer?: boolean,
 } ) {
 
 	// Only shown where VR can be entered: elsewhere it would just say "VR NOT SUPPORTED".
 	const button = VRButton.createButton( renderer ) as HTMLButtonElement;
-	navigator.xr?.isSessionSupported( 'immersive-vr' ).then( ok => {
+	if ( offer ) navigator.xr?.isSessionSupported( 'immersive-vr' ).then( ok => {
 
 		if ( ! ok ) return;
 		document.body.appendChild( button );

@@ -226,8 +226,10 @@ function vrStartPose(): Pose {
 // Where VR can be entered (a headset's browser), the tiles get the headset's memory budget, and
 // the VR start point is loaded beforehand too, so the street isn't coarse on stepping in.
 let vrCapable = false;
+// Not on a phone: its browser may say VR can be entered, but VR there is no use, and the headset's
+// memory budget and the start point loaded beforehand would only weigh it down.
 initXREntry( {
-	renderer, camera, rig, controls, startPose: vrStartPose,
+	renderer, camera, rig, controls, startPose: vrStartPose, offer: ! touchUI,
 	onSupported: () => {
 
 		vrCapable = true;
