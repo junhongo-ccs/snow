@@ -1,9 +1,12 @@
+/* The menu is always dark, whatever the device's light or dark setting: the pressed buttons are
+   white, like snow, and need the dark around them to stand out (2026-12-08). */
 :root {
-	--panel-bg: rgb(255 255 255 / 0.92);
-	--text: #1d2733;
-	--muted: #5b6876;
-	--line: #d5dde5;
-	--error: #b3261e;
+	color-scheme: dark;
+	--panel-bg: rgb(22 28 36 / 0.9);
+	--text: #e8edf2;
+	--muted: #a3afbc;
+	--line: #3a4654;
+	--error: #ffb4ab;
 	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
 	   browser's zoom and the system's text size apply. Don't make sizes outside these. */
 	--fs-title: 1.375rem;    /* 22px */
@@ -18,16 +21,6 @@
 	--lh-caption: 1.6;
 	font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
 	color: var(--text);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--panel-bg: rgb(22 28 36 / 0.9);
-		--text: #e8edf2;
-		--muted: #a3afbc;
-		--line: #3a4654;
-		--error: #ffb4ab;
-	}
 }
 
 * { box-sizing: border-box; }
@@ -164,28 +157,29 @@ body.menu-open .menu-icon::after { transform: translateY(-6px) rotate(-45deg); }
 	background: var(--panel-bg);
 	border: 1px solid var(--line);
 	border-radius: 8px;
+	white-space: nowrap;
 	pointer-events: none;
 }
 
 body.menu-open #scenario-chip { display: none; }
 
+/* The height's digits all one width, so the label doesn't jitter as the snow rises. */
+.depth { font-variant-numeric: tabular-nums; }
+
 #panel p { margin: 4px 0; }
 
-#panel dl {
-	display: grid;
-	grid-template-columns: auto 1fr;
-	gap: 0 8px;
-	margin: 8px 0;
-	font-size: var(--fs-label);
-	line-height: var(--lh-label);
+/* The slider's heading, on one line: what it is on the left, the height now on the right. */
+.slider-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 8px;
+	white-space: nowrap;
 }
 
-#panel dt { font-weight: bold; }
-#panel dd { margin: 0; }
-
-.scenario {
+.slider-head .depth {
 	font-size: var(--fs-body);
-	line-height: var(--lh-body);
+	font-weight: bold;
 }
 
 .snow-control {
@@ -223,10 +217,16 @@ body.menu-open #scenario-chip { display: none; }
 	cursor: pointer;
 }
 
+/* Pressed: white, like snow, with blue letters (the menu around it is always dark). */
 .presets button[aria-pressed="true"] {
-	color: #fff;
-	background: #1f6fb2;
-	border-color: #1f6fb2;
+	color: #1f6fb2;
+	background: #fff;
+	border-color: #fff;
+}
+
+.presets button:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 
 .presets button:focus-visible,
@@ -235,38 +235,8 @@ body.menu-open #scenario-chip { display: none; }
 	outline-offset: 2px;
 }
 
-.view-control {
-	display: flex;
-	gap: 6px;
-	margin: 4px 0 8px;
-}
-
-.view-control button {
-	flex: 1;
-	min-height: 36px;
-	padding: 4px 6px;
-	font-size: var(--fs-label);
-	line-height: var(--lh-label);
-	font-weight: bold;
-	color: var(--text);
-	background: transparent;
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	cursor: pointer;
-	touch-action: none;
-	user-select: none;
-}
-
-.view-control button[aria-pressed="true"] {
-	color: #fff;
-	background: #1f6fb2;
-	border-color: #1f6fb2;
-}
-
-.view-control button:focus-visible {
-	outline: 2px solid #1f6fb2;
-	outline-offset: 2px;
-}
+/* The view's switch, a step apart from the snow's controls above it. */
+.view-presets { margin-top: 12px; }
 
 .note {
 	font-size: var(--fs-caption);
@@ -332,11 +302,6 @@ body.menu-open #scenario-chip { display: none; }
 
 /* three.js's VR button, held back until the first load is done (main.ts adds .loaded). */
 body:not( .loaded ) #VRButton { display: none !important; }
-
-.view-control button:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
 
 #attribution {
 	position: fixed;

@@ -9,12 +9,10 @@ import type { Stick } from './touch-stick';
 // "地上から見る" comes down from the view above to eye height on the spot it was centered on,
 // facing the way it faced. A drag turns and tilts the view; W A S D or the arrow keys walk the way
 // it faces (Shift to hurry), and on a phone the stick (touch-stick.ts); a click or tap on the
-// ground walks there. "上から見る" rises back over the spot, facing the same way.
+// ground walks there. "上空から見る" rises back over the spot, facing the same way.
 //
 // The feet stand on the snow, or a roof under it (M10): the floor is measured a few times a second
-// and the snow's depth added every frame, so the view rises and falls with the snow. While the
-// snow-free comparison is shown (`hold`), the feet stay where they are, so the view doesn't move
-// (spec F06: compare from the same camera position).
+// and the snow's depth added every frame, so the view rises and falls with the snow.
 
 const EYE_HEIGHT = 1.6; // m
 const WALK_SPEED = 4; // m/s; Shift: 4×
@@ -45,7 +43,6 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 } ) {
 
 	let active = false;
-	let holding = false;
 	let enabled = true; // false while the first tiles load: the view stays put
 	const feet = new THREE.Vector3();
 	let yaw = 0, pitch = 0; // turned left from north; up from level
@@ -165,7 +162,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 		if ( enabled && stick && ( stick.x || stick.y ) ) ( { x: mx, y: my } = stick );
 
-		if ( ( mx || my ) && ! holding ) {
+		if ( mx || my ) {
 
 			walk = null;
 			const forward = new THREE.Vector3( - Math.sin( yaw ), 0, - Math.cos( yaw ) );
@@ -176,7 +173,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 		}
 
-		if ( walk && ! holding ) {
+		if ( walk ) {
 
 			walk.t = Math.min( 1, walk.t + dt / WALK_TIME );
 			const k = walk.t * walk.t * ( 3 - 2 * walk.t );
@@ -187,21 +184,16 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 		}
 
 		// Stand on the snow (or a roof's): measured a few times a second, the depth added each frame.
-		// Held still while the snow-free comparison is shown.
-		if ( ! holding ) {
+		sinceMeasure += dt;
+		if ( sinceMeasure >= MEASURE_INTERVAL ) {
 
-			sinceMeasure += dt;
-			if ( sinceMeasure >= MEASURE_INTERVAL ) {
-
-				sinceMeasure = 0;
-				footing = grounding.measure( feet.x, feet.y, feet.z );
-
-			}
-
-			const floor = floorHere();
-			if ( floor !== null ) feet.y += ( floor - feet.y ) * ( 1 - Math.exp( - dt * 10 ) );
+			sinceMeasure = 0;
+			footing = grounding.measure( feet.x, feet.y, feet.z );
 
 		}
+
+		const floor = floorHere();
+		if ( floor !== null ) feet.y += ( floor - feet.y ) * ( 1 - Math.exp( - dt * 10 ) );
 
 		camera.position.copy( feet ).setY( feet.y + EYE_HEIGHT );
 		camera.quaternion.copy( facing() );
@@ -246,7 +238,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 		if ( e.pointerId !== drag?.id ) return;
 		const click = drag.moved < ( e.pointerType === 'mouse' ? TAP_SLOP.mouse : TAP_SLOP.touch );
 		drag = null;
-		if ( active && enabled && click && ! glide && ! holding ) walkToClick( e );
+		if ( active && enabled && click && ! glide ) walkToClick( e );
 
 	} );
 	canvas.addEventListener( 'pointercancel', () => ( drag = null ) );
@@ -281,14 +273,10 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 			if ( ! on ) keys.clear();
 
 		},
-		// Hold the feet still (the snow-free comparison is shown).
-		hold( on: boolean ) {
-
-			holding = on;
-			if ( ! on ) sinceMeasure = Infinity;
-
-		},
 		get active() { return active; },
+		// Where the view is going: on the street, or above it. Rising back, it is 'above' at once,
+		// though `active` stays true until the rise ends.
+		get heading(): 'street' | 'above' { return ! active || glide?.done ? 'above' : 'street'; },
 		get gliding() { return glide !== null; },
 		get facing() { return { yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI }; },
 		get feet() { return feet.clone(); },

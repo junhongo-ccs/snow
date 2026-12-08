@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { MAX_DEPTH_CM, SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type ScenarioStore } from '../domain/snow/scenario-store';
+import { MAX_DEPTH_CM, SNOWFALL_LABELS, snowfallIntensity, type ScenarioStore } from '../domain/snow/scenario-store';
 
 // The snow in VR (M02 on the Quest): hold A on the right controller to deepen it, B to make it
-// shallower; X on the left steps the falling snow through off, light, moderate and heavy (M05);
+// shallower; X on the left starts and stops the falling snow, which falls harder the deeper the
+// snow (M05, scenario-store.ts);
 // the right grip switches the virtual clearance of the roads on and off (M06). A card over the left
 // hand says the depth, the fall and the clearance, and that it is a scenario (spec F06: always on
 // screen; the PC's panel isn't seen in VR). The feet ride on the snow as it changes (M10).
@@ -44,7 +45,7 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 	let shown = '';
 	function draw( cm: number, fps: number ) {
 
-		const fall = SNOWFALL_LABELS[ store.get().snowfall ];
+		const fall = SNOWFALL_LABELS[ snowfallIntensity( store.get() ) ];
 		const clearance = store.get().clearance;
 		const key = `${ cm }/${ fall }/${ clearance }/${ fps }`;
 		if ( key === shown ) return;
@@ -120,13 +121,7 @@ export function createXRSnowControl( { renderer, rig, store, currentDepthCm }: {
 			if ( src.handedness === 'left' ) {
 
 				const xDown = !! src.gamepad.buttons[ 4 ]?.pressed;
-				if ( xDown && ! xWasDown ) {
-
-					const i = SNOWFALL_INTENSITIES.indexOf( store.get().snowfall );
-					store.set( { snowfall: SNOWFALL_INTENSITIES[ ( i + 1 ) % SNOWFALL_INTENSITIES.length ] } );
-
-				}
-
+				if ( xDown && ! xWasDown ) store.set( { snowing: ! store.get().snowing } );
 				xWasDown = xDown;
 
 			}

@@ -10,8 +10,8 @@
 		<button id="menu-toggle" type="button" aria-controls="panel" aria-expanded="false" aria-label="メニューを開く">
 			<span class="menu-icon" aria-hidden="true"></span>
 		</button>
-		<!-- The depth, on screen while the menu is closed too (spec F06: always shown, said to be a scenario). -->
-		<p id="scenario-chip" aria-hidden="true">仮想シナリオ：積雪 <strong>0 cm</strong></p>
+		<!-- The snow's height, on screen while the menu is closed too (spec F06: always shown). -->
+		<p id="scenario-chip" aria-hidden="true">積雪 <strong class="depth">0 cm</strong></p>
 
 		<!-- On a phone, on the street: the left half is a floating stick for walking (touch-stick.ts). -->
 		<div id="stick-zone" aria-label="左半分を押したまま動かして歩く">
@@ -20,27 +20,22 @@
 
 		<aside id="panel" aria-label="メニュー">
 			<h1>豪雪の渋谷 VR シミュレーター</h1>
-			<p class="scenario">仮想シナリオ：積雪 <strong id="snow-depth">0 cm</strong></p>
+			<!-- For those who see the PoC: the controls, and the state shown by them. What the data is
+			     and how it is drawn is the README's. -->
 			<div class="snow-control">
-				<label for="snow-slider">積雪深を変える</label>
+				<!-- One line: the height on the right, its digits one width, so nothing below moves. -->
+				<div class="slider-head">
+					<label for="snow-slider">積雪の高さ変更</label>
+					<output id="snow-depth" class="depth" for="snow-slider">0 cm</output>
+				</div>
 				<input id="snow-slider" type="range" min="0" max="300" step="10" />
-				<div id="snow-presets" class="presets" role="group" aria-label="積雪深のプリセット"></div>
-				<span class="control-label">降雪</span>
-				<div id="fall-presets" class="presets" role="group" aria-label="降雪の強さ"></div>
+				<div id="snow-presets" class="presets" role="group" aria-label="積雪の高さ"></div>
+				<span class="control-label">雪を降らせる</span>
+				<div id="fall-presets" class="presets" role="group" aria-label="雪を降らせる"></div>
 				<span class="control-label">仮想除雪</span>
 				<div id="clear-presets" class="presets" role="group" aria-label="仮想除雪"></div>
-				<p id="clear-note" class="note" hidden>PLATEAU の道路データの形で、幅 5.5m 以上の車道の雪を除いた想定です。実際の除雪計画や実績ではありません。</p>
+				<div id="view-presets" class="presets view-presets" role="group" aria-label="視点"></div>
 			</div>
-			<div class="view-control">
-				<button id="view-toggle" type="button">地上から見る</button>
-				<button id="compare" type="button" aria-pressed="false" title="押しているあいだ、同じ視点で雪なしを表示（C キーでも）">雪なしと比べる（C）</button>
-			</div>
-			<dl>
-				<dt>雪</dt><dd id="snow-method"></dd>
-				<dt>建物</dt><dd>PLATEAU 渋谷区 2025 <span id="bldg-kind"></span></dd>
-				<dt>地面</dt><dd>地理院 1m DEM ＋ <span id="base-kind"></span></dd>
-			</dl>
-			<p id="status-detail" class="note"></p>
 			<p id="status-errors" class="error" role="alert" hidden></p>
 			<p id="view-hint" class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
 			<details id="perf">
@@ -56,7 +51,7 @@
 				</div>
 				<p class="note">PLATEAU を消すと、描くのも読み込むのも止めます。雪を消すと描くのを止めます（シナリオの積雪深は変わりません）。消したときの fps の上がり方で、どちらが重いかがわかります。出し直した直後は読み込み直すので、数秒は重くなります。</p>
 			</details>
-			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で降雪を切り替える・右グリップで仮想除雪を切り替える</p>
+			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で雪を降らせる・止める・右グリップで仮想除雪を切り替える</p>
 		</aside>
 
 		<div id="loading" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">

@@ -33,7 +33,7 @@ flowchart TB
   end
 
   subgraph UX[体験]
-    UI[PC UI<br/>スライダー・比較・仮想シナリオ表示]
+    UI[PC UI<br/>スライダー・積雪の高さの表示]
     CAM[M07 CameraExperience<br/>俯瞰・地上・視点の保存]
     XR[M08 XRAdapter<br/>VR 移動・スナップ回転]
     DG[M09 CaptureDiagnostics<br/>FPS・タイル・メモリ]

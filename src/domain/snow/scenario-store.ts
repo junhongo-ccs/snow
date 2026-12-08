@@ -8,14 +8,23 @@
 import { MAX_DEPTH } from './snow-surface';
 
 export type SnowfallIntensity = 'off' | 'low' | 'medium' | 'high';
-export const SNOWFALL_INTENSITIES: SnowfallIntensity[] = [ 'off', 'low', 'medium', 'high' ];
 export const SNOWFALL_LABELS: Record<SnowfallIntensity, string> = { off: '切', low: '弱', medium: '中', high: '強' };
 
 export type Scenario = {
 	snowDepthCm: number, // the target depth, 0..300, whole centimeters
-	snowfall: SnowfallIntensity, // falling snow, independent of the depth (spec F04)
+	snowing: boolean, // snow falling or not; how hard follows the depth (snowfallIntensity, spec F04)
 	clearance: boolean, // the wide roadways cleared of snow, virtually (spec F05, M06)
 };
+
+// How hard the snow falls: chosen by no one, it goes with the depth, so deeper snow falls harder
+// (2026-12-08). Light at the 50 cm preset, moderate at 150, heavy at 300, changing halfway
+// between them. From the target depth, so a preset changes it at once.
+export function snowfallIntensity( s: Scenario ): SnowfallIntensity {
+
+	if ( ! s.snowing ) return 'off';
+	return s.snowDepthCm <= 90 ? 'low' : s.snowDepthCm <= 220 ? 'medium' : 'high';
+
+}
 
 export const MAX_DEPTH_CM = MAX_DEPTH * 100;
 export const DEPTH_PRESETS_CM = [ 0, 50, 150, 300 ]; // spec F02
@@ -24,7 +33,7 @@ type Listener = ( scenario: Scenario, previous: Scenario ) => void;
 
 export function createScenarioStore( initial: Partial<Scenario> = {} ) {
 
-	let scenario = normalize( { snowDepthCm: 0, snowfall: 'off', clearance: false, ...initial } );
+	let scenario = normalize( { snowDepthCm: 0, snowing: false, clearance: false, ...initial } );
 	const listeners = new Set<Listener>();
 
 	function normalize( s: Scenario ): Scenario {
@@ -32,13 +41,13 @@ export function createScenarioStore( initial: Partial<Scenario> = {} ) {
 		const cm = Number.isFinite( s.snowDepthCm ) ? s.snowDepthCm : 0;
 		return {
 			snowDepthCm: Math.round( Math.min( Math.max( cm, 0 ), MAX_DEPTH_CM ) ),
-			snowfall: SNOWFALL_INTENSITIES.includes( s.snowfall ) ? s.snowfall : 'off',
+			snowing: s.snowing === true,
 			clearance: s.clearance === true,
 		};
 
 	}
 
-	const same = ( a: Scenario, b: Scenario ) => a.snowDepthCm === b.snowDepthCm && a.snowfall === b.snowfall && a.clearance === b.clearance;
+	const same = ( a: Scenario, b: Scenario ) => a.snowDepthCm === b.snowDepthCm && a.snowing === b.snowing && a.clearance === b.clearance;
 
 	return {
 		get: (): Scenario => scenario,
