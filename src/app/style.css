@@ -8,6 +8,9 @@
 	--line: #3a4654;
 	--error: #ffb4ab;
 	--off: #64707f; /* a switch that is off, the slider's empty side: 3:1 against the menu */
+	/* A switch that is on: a calmer blue, cold as snow yet warm (the user, 2026-12-08). */
+	--on: #297aa0;
+	--scrollbar: #8b8c8c; /* the menu's scrollbar, when it is too tall for the screen: a quiet gray */
 	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
 	   browser's zoom and the system's text size apply. Don't make sizes outside these. */
 	--fs-title: 1.375rem;    /* 22px */
@@ -49,6 +52,7 @@ canvas { touch-action: none; } /* the view takes every touch: no page scroll or 
 	padding: 12px 16px max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	scrollbar-color: var(--scrollbar) transparent;
 	background: var(--panel-bg);
 	border-right: 1px solid var(--line);
 	box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
@@ -189,7 +193,18 @@ body.menu-open #scenario-chip { display: none; }
 	line-height: var(--lh-label);
 }
 
-.snow-control label { display: block; }
+.snow-control label { display: flex; align-items: center; gap: 8px; }
+
+/* The labels' icons (index.html): 20px, the label's own color, 8px before its words. */
+.icon {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	fill: currentColor;
+}
+.with-icon { display: inline-flex; align-items: center; gap: 8px; }
+/* 操作方法's: a mouse on a PC, a finger on a phone. */
+body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 
 /* The slider, drawn here rather than by the browser, whose thumb can't be made bigger for a finger
    (body.touch-ui below). Left of the thumb is filled blue up to --fill (snow-controls.ts). */
@@ -275,10 +290,9 @@ body.menu-open #scenario-chip { display: none; }
 }
 
 /* The view's switch: one gray frame, the chosen side white with blue letters (2026-12-08, the
-   user's drawing). The other side's dark letters keep 4.5:1 against the gray. A step apart from
-   the snow's controls above it. */
+   user's drawing). The other side's dark letters keep 4.5:1 against the gray. */
 .view-presets {
-	margin-top: 12px;
+	margin-top: 0;
 	gap: 0;
 	background: #8a919d;
 	border-radius: 8px;
@@ -302,7 +316,7 @@ body.menu-open #scenario-chip { display: none; }
 	gap: 12px;
 	width: 100%;
 	min-height: 36px;
-	margin-top: 6px;
+	margin: 0;
 	padding: 0;
 	font: inherit;
 	color: var(--text);
@@ -337,7 +351,7 @@ body.menu-open #scenario-chip { display: none; }
 	transition: transform 0.2s ease;
 }
 
-.toggle-row[aria-checked="true"] .toggle { background: #1f6fb2; }
+.toggle-row[aria-checked="true"] .toggle { background: var(--on); }
 .toggle-row[aria-checked="true"] .toggle::after { transform: translateX(22px); }
 
 .toggle-row:disabled {
@@ -349,11 +363,36 @@ body.menu-open #scenario-chip { display: none; }
 	.toggle, .toggle::after { transition: none; }
 }
 
-.note {
-	font-size: var(--fs-caption);
-	line-height: var(--lh-caption);
-	color: var(--muted);
+/* Between the menu's parts, one per role (2026-12-08): a thin line, the menu's own edge color. */
+.menu-rule {
+	margin: 12px 0;
+	border: 0;
+	border-top: 1px solid var(--line);
 }
+
+/* A part's label: as 積雪の高さ変更 is. */
+.menu-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 4px;
+	font-size: var(--fs-label);
+	line-height: var(--lh-label);
+	font-weight: normal;
+}
+
+/* 操作方法: white, one operation a line (src/ui/view-hints.ts), so it reads as part of the menu, not
+   as a footnote; indented under its label, to its words after the icon, at the label's size (the
+   user, 2026-12-08). */
+.howto-list {
+	margin: 0;
+	padding: 0 0 0 28px;
+	list-style: none;
+	font-size: var(--fs-label);
+	line-height: var(--lh-body);
+	color: var(--text);
+}
+#panel .howto-lead { margin: 12px 0 0 28px; font-size: var(--fs-label); line-height: var(--lh-label); }
 
 .error {
 	font-size: var(--fs-label);
@@ -429,6 +468,27 @@ body:not( .loaded ) #VRButton { display: none !important; }
 #attribution a { color: inherit; }
 #attribution .nb { white-space: nowrap; }
 
+/* On a phone, folded in the menu under 出典 (src/ui/credits.ts), on the menu's dark. */
+.credits-only { display: none; }
+body.touch-ui .credits-only { display: block; }
+#menu-credits summary {
+	font-size: var(--fs-label);
+	line-height: 20px;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+#menu-credits summary:focus-visible { outline: 2px solid #1f6fb2; outline-offset: 2px; }
+#menu-credits #attribution {
+	position: static;
+	padding: 0 0 4px;
+	font-size: var(--fs-caption);
+	line-height: var(--lh-caption);
+	color: var(--text);
+	background: none;
+	border-radius: 0;
+}
+#menu-credits .credits-prefix { display: none; }
+
 /* The floating stick for walking on the street, on a phone (touch-stick.ts; from naisui-3d's
    style.css): the left half of the screen takes the thumb, as in most games; the base comes to
    where it lands and the knob follows it. At rest the base waits, faint, at the bottom left. */
@@ -450,8 +510,7 @@ body.in-street.touch-ui #stick-zone {
 .stick-base {
 	position: absolute;
 	left: max(28px, env(safe-area-inset-left));
-	/* Over the credits, three lines on a phone held upright (#attribution, 2026-12-08). */
-	bottom: 76px;
+	bottom: 36px;
 	width: 112px;
 	height: 112px;
 	margin: 0;
@@ -490,5 +549,7 @@ body.touch-ui #panel h1 { min-height: 48px; padding-right: 60px; }
 body.touch-ui .snow-control input[type="range"] { --thumb: 28px; height: 44px; margin: 0 0 8px; }
 body.touch-ui .presets { gap: 8px; }
 body.touch-ui .presets button { min-height: 44px; }
-body.touch-ui .view-presets { gap: 0; margin-top: 16px; }
-body.touch-ui .toggle-row { min-height: 48px; margin-top: 8px; }
+body.touch-ui .view-presets { gap: 0; }
+body.touch-ui .toggle-row { min-height: 48px; }
+/* 出典 opens and closes under a finger: the row 44px. */
+body.touch-ui #menu-credits summary { padding: 12px 0; }

@@ -17,7 +17,8 @@ import { createTouchStick } from '../experience/touch-stick';
 import { createChoiceGroup } from '../ui/choice-group';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
 import { createMenu } from '../ui/menu';
-import { VIEW_HINTS, type ViewKind } from '../ui/view-hints';
+import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
+import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { snowfallIntensity } from '../domain/snow/scenario-store';
@@ -58,7 +59,13 @@ const touchUI = params.get( 'ui' ) === 'touch' || ( params.get( 'ui' ) !== 'desk
 // (city-data-adapter.ts, CACHE.phone).
 const DEFAULT_TEXTURE_SIZE = touchUI ? 512 : 1024;
 const textureSize = Number( params.get( 'tex' ) ) > 0 ? Number( params.get( 'tex' ) ) : DEFAULT_TEXTURE_SIZE;
-if ( touchUI ) document.body.classList.add( 'touch-ui' );
+if ( touchUI ) {
+
+	document.body.classList.add( 'touch-ui' );
+	// On a phone the credits go into the menu, folded, not over the view (src/ui/credits.ts).
+	foldCreditsIntoMenu();
+
+}
 
 // ─── renderer / scene ───────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
@@ -288,9 +295,8 @@ menu.setOpen( ! touchUI && window.innerWidth >= 700 );
 
 // The view's switch: 上空から見る | 地上から見る, the one pressed being where the view is, or is
 // going (rising back, it shows 上空 at once).
-const viewHints = VIEW_HINTS[ touchUI ? 'touch' : 'pc' ];
 const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
-	{ value: 'above', label: '上空から見る' }, { value: 'street', label: '地上から見る' },
+	{ value: 'above', label: VIEW_LABELS.above }, { value: 'street', label: VIEW_LABELS.street },
 ], view => {
 
 	if ( view === street.heading ) return;
@@ -305,7 +311,7 @@ function renderViewUI() {
 
 	const heading = street.heading;
 	viewSwitch.setPressed( heading );
-	$( '#view-hint' ).textContent = viewHints[ heading ];
+	showHowTo( touchUI ? 'touch' : 'pc', heading );
 	// The stick's zone shows on the street (style.css).
 	document.body.classList.toggle( 'in-street', heading === 'street' );
 

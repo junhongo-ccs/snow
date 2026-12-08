@@ -75,6 +75,8 @@ URL のパラメーターで、見え方を比べられます。
 - 建物・橋梁・道路: [国土交通省 PLATEAU](https://www.mlit.go.jp/plateau/)（渋谷区 2025年度 建築物モデル LOD2、橋梁モデル LOD2、交通（道路）モデル LOD2）。道路は、仮想除雪のマスク（`src/data/clearance-mask.png`、`scripts/clearance-mask.py` で作成）に使った。除雪は道路の形に沿った仮想のもので、実際の除雪計画や実績ではない
 - 地形・地図: [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（1m メッシュ標高 `dem1a_png`、航空写真など）
 
+- メニューのアイコン: [Material Symbols](https://fonts.google.com/icons)（Outlined、Apache License 2.0）。`height`・`weather_snowy`・`agriculture`・`mouse`・`touch_app` の形を `index.html` に書き込んでいる（開くたびに読み込まない）
+
 ### 3D モデル
 
 どちらも [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) で、スマホと Quest のために軽くして使っています（下の「軽くした手順」）。

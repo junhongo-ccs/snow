@@ -5,7 +5,8 @@ import standingImage from './backdrops/street.jpg';
 import { createChoiceGroup } from '../ui/choice-group';
 import { createMenu } from '../ui/menu';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
-import { VIEW_HINTS, type ViewKind } from '../ui/view-hints';
+import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
+import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from '../app/loading-bar';
 import { createTouchStick } from '../experience/touch-stick';
 import type { Scenario } from '../domain/snow/scenario-store';
@@ -80,6 +81,7 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 	}
 
 	const $ = <T extends HTMLElement = HTMLElement>( sel: string ) => root.querySelector( sel ) as T;
+	if ( ui === 'touch' ) foldCreditsIntoMenu( root );
 
 	// ── the menu
 	const menu = createMenu( { panel: $( '#panel' ), button: $<HTMLButtonElement>( '#menu-toggle' ) } );
@@ -104,14 +106,13 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 	setScenario( {} );
 
 	// ── the view's switch, and the hints and the stick that follow it
-	const hints = VIEW_HINTS[ ui ];
 	const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
-		{ value: 'above', label: '上空から見る' }, { value: 'street', label: '地上から見る' },
+		{ value: 'above', label: VIEW_LABELS.above }, { value: 'street', label: VIEW_LABELS.street },
 	], setView );
 	function setView( view: ViewKind ) {
 
 		viewSwitch.setPressed( view );
-		$( '#view-hint' ).textContent = hints[ view ];
+		showHowTo( ui, view, root );
 		body.classList.toggle( 'in-street', view === 'street' );
 		backdrop.style.backgroundImage = `url(${ view === 'street' ? standingImage : overviewImage })`;
 

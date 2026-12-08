@@ -36,11 +36,13 @@ export const FallAndClearance: Story = {
 	args: { snowing: true, ...inMenu( '#fall-toggle', '#clear-toggle' ) },
 };
 
-export const ViewSwitch: Story = { name: '視点のスイッチ', args: { ...inMenu( '#view-presets', '#view-hint' ) } };
+export const ViewSwitch: Story = { name: '視点のスイッチ', args: { ...inMenu( '#view-presets' ) } };
+
+export const HowTo: Story = { name: '操作方法', args: { ...inMenu( '.howto' ) } };
 
 export const ViewSwitchDisabled: Story = {
 	name: '視点のスイッチ（読み込み中で押せない）',
-	args: { loading: 'progress', ...inMenu( '#view-presets', '#view-hint' ) },
+	args: { loading: 'progress', ...inMenu( '#view-presets' ) },
 };
 
 export const ErrorBox: Story = {
@@ -73,4 +75,17 @@ export const StickPressed: Story = {
 	render: renderTouch,
 };
 
-export const Attribution: Story = { name: '出典', args: { menuOpen: false, only: [ '#attribution' ] } };
+export const Attribution: Story = { name: '出典（PC・画面の右下）', args: { menuOpen: false, only: [ '#attribution' ] } };
+
+// On a phone the credits are in the menu, folded under 出典 (src/ui/credits.ts): shown open.
+export const AttributionTouch: Story = {
+	name: '出典（スマホ・メニューの中）',
+	args: { ...inMenu( '#menu-credits' ) },
+	render: ( { only, keep, ...args } ) => {
+
+		const root = mountScreen( args, 'touch', { only, keep } );
+		root.querySelector<HTMLDetailsElement>( '#menu-credits' )!.open = true;
+		return root;
+
+	},
+};

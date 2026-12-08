@@ -20,28 +20,62 @@
 
 		<aside id="panel" aria-label="メニュー">
 			<h1>豪雪の渋谷 VR シミュレーター</h1>
+			<!-- The labels' icons: Material Symbols (Outlined, Apache License 2.0), their shapes written in
+			     here, so nothing is fetched for them. -->
 			<!-- For those who see the PoC: the controls, and the state shown by them. What the data is
-			     and how it is drawn is the README's. -->
+			     and how it is drawn is the README's. One part per role, a thin line between them
+			     (2026-12-08): the snow's height, falling snow, the clearance, the view, how to move. -->
 			<div class="snow-control">
 				<!-- One line: the height on the right, its digits one width, so nothing below moves. -->
 				<div class="slider-head">
-					<label for="snow-slider">積雪の高さ変更</label>
+					<label for="snow-slider"><svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-120 320-280l56-56 64 63v-414l-64 63-56-56 160-160 160 160-56 57-64-64v414l64-63 56 56-160 160Z"/></svg>積雪の高さ変更</label>
 					<output id="snow-depth" class="depth" for="snow-slider">0 cm</output>
 				</div>
 				<input id="snow-slider" type="range" min="0" max="300" step="10" />
 				<div id="snow-presets" class="presets" role="group" aria-label="積雪の高さ"></div>
+				<hr class="menu-rule" />
 				<!-- Off / on switches: the whole row flips it (src/ui/toggle.ts). -->
 				<button id="fall-toggle" class="toggle-row" type="button" role="switch" aria-checked="false">
-					<span>雪を降らせる</span><span class="toggle" aria-hidden="true"></span>
+					<span class="with-icon"><svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M224.5-214.5Q210-229 210-250t14.5-35.5Q239-300 260-300t35.5 14.5Q310-271 310-250t-14.5 35.5Q281-200 260-200t-35.5-14.5Zm120 120Q330-109 330-130t14.5-35.5Q359-180 380-180t35.5 14.5Q430-151 430-130t-14.5 35.5Q401-80 380-80t-35.5-14.5Zm120-120Q450-229 450-250t14.5-35.5Q479-300 500-300t35.5 14.5Q550-271 550-250t-14.5 35.5Q521-200 500-200t-35.5-14.5Zm240 0Q690-229 690-250t14.5-35.5Q719-300 740-300t35.5 14.5Q790-271 790-250t-14.5 35.5Q761-200 740-200t-35.5-14.5Zm-120 120Q570-109 570-130t14.5-35.5Q599-180 620-180t35.5 14.5Q670-151 670-130t-14.5 35.5Q641-80 620-80t-35.5-14.5ZM300-360q-91 0-155.5-64.5T80-580q0-83 55-145t136-73q32-57 87.5-89.5T480-920q90 0 156.5 57.5T717-719q69 6 116 57t47 122q0 75-52.5 127.5T700-360H300Zm0-80h400q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-40q0-66-47-113t-113-47q-48 0-87.5 26T333-744l-10 24h-25q-57 2-97.5 42.5T160-580q0 58 41 99t99 41Zm180-100Z"/></svg>雪を降らせる</span><span class="toggle" aria-hidden="true"></span>
 				</button>
+				<hr class="menu-rule" />
 				<button id="clear-toggle" class="toggle-row" type="button" role="switch" aria-checked="false">
-					<span>仮想除雪</span><span class="toggle" aria-hidden="true"></span>
+					<span class="with-icon"><svg class="icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680h120q33 0 56.5 23.5T360-600H160Zm80 360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm582.5-17.5Q840-275 840-300t-17.5-42.5Q805-360 780-360t-42.5 17.5Q720-325 720-300t17.5 42.5Q755-240 780-240t42.5-17.5ZM240-300q-25 0-42.5-17.5T180-360q0-25 17.5-42.5T240-420q25 0 42.5 17.5T300-360q0 25-17.5 42.5T240-300Zm560-139q26 5 43 13.5t37 27.5v-242q0-33-23.5-56.5T800-720H548l-42-44 56-56-28-28-142 142 30 28 56-56 42 42v92q0 33-23.5 56.5T440-520h-81q23 17 37 35t28 45h16q66 0 113-47t47-113v-40h200v201ZM641-320q6-27 14.5-43.5T682-400H436q4 23 4 40t-4 40h205Zm139 160q-58 0-99-41t-41-99q0-58 41-99t99-41q58 0 99 41t41 99q0 58-41 99t-99 41Zm-540 0q-83 0-141.5-58.5T40-360q0-83 58.5-141.5T240-560q83 0 141.5 58.5T440-360q0 83-58.5 141.5T240-160Zm393-360Z"/></svg>仮想除雪</span><span class="toggle" aria-hidden="true"></span>
 				</button>
+				<hr class="menu-rule" />
 				<div id="view-presets" class="presets view-presets" role="group" aria-label="視点"></div>
 			</div>
 			<p id="status-errors" class="error" role="alert" hidden></p>
-			<p id="view-hint" class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
-			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で雪を降らせる・止める・右グリップで仮想除雪を切り替える</p>
+			<hr class="menu-rule" />
+			<!-- How to move in the view now: the label names it, one operation a line
+			     (src/ui/view-hints.ts fills them). -->
+			<section class="howto" aria-labelledby="howto-label">
+				<h2 id="howto-label" class="menu-label"><svg class="icon pc-only" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-80q-116 0-198-82t-82-198v-240q0-116 82-198t198-82q116 0 198 82t82 198v240q0 116-82 198T480-80Zm40-520h160q0-72-45.5-127T520-796v196Zm-240 0h160v-196q-69 14-114.5 69T280-600Zm200 440q83 0 141.5-58.5T680-360v-160H280v160q0 83 58.5 141.5T480-160Zm0-360Zm40-80Zm-80 0Zm40 80Z"/></svg><svg class="icon touch-only" viewBox="0 -960 960 960" aria-hidden="true"><path d="M419-80q-28 0-52.5-12T325-126L107-403l19-20q20-21 48-25t52 11l74 45v-328q0-17 11.5-28.5T340-760q17 0 29 11.5t12 28.5v472l-97-60 104 133q6 7 14 11t17 4h221q33 0 56.5-23.5T720-240v-160q0-17-11.5-28.5T680-440H461v-80h219q50 0 85 35t35 85v160q0 66-47 113T640-80H419ZM167-620q-13-22-20-47.5t-7-52.5q0-83 58.5-141.5T340-920q83 0 141.5 58.5T540-720q0 27-7 52.5T513-620l-69-40q8-14 12-28.5t4-31.5q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 17 4 31.5t12 28.5l-69 40Zm335 280Z"/></svg><span>操作方法（<span id="howto-view">上空から見る</span>）</span></h2>
+				<ul id="view-hint" class="howto-list">
+					<li>左ドラッグ：回す</li>
+					<li>右ドラッグ：動かす</li>
+					<li>ホイール：近づく</li>
+				</ul>
+				<!-- Where VR can be entered (a headset's browser, main.ts). -->
+				<div id="vr-hint" hidden>
+					<p class="howto-lead">ENTER VR で交差点の真ん中に立ちます。VR の中では：</p>
+					<ul class="howto-list">
+						<li>左スティック：歩く</li>
+						<li>右スティック左右：向きを変える</li>
+						<li>右スティック上下：浮く・沈む</li>
+						<li>トリガー：速く</li>
+						<li>Y：出発点へ</li>
+						<li>A / B：雪を増やす / 減らす</li>
+						<li>X：雪を降らせる・止める</li>
+						<li>右グリップ：仮想除雪を切り替える</li>
+					</ul>
+				</div>
+			</section>
+			<!-- On a phone the credits come here, folded (src/ui/credits.ts), not over the view. -->
+			<hr class="menu-rule credits-only" />
+			<details id="menu-credits" class="credits-only">
+				<summary>出典</summary>
+			</details>
 		</aside>
 
 		<div id="loading" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -51,9 +85,10 @@
 		</div>
 
 		<footer id="attribution">
-			出典: <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">国土交通省 PLATEAU</a>（建物・橋梁・道路）
-			／ <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>
-			<!-- Each piece kept on one line: on a phone the line breaks between them (style.css). -->
+			<!-- Each piece kept on one line: the line breaks between them (style.css). On a phone the
+			     whole goes into the menu, under 出典 (src/ui/credits.ts). -->
+			<span class="credits-prefix">出典: </span><span class="nb"><a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">国土交通省 PLATEAU</a>（建物・橋梁・道路）</span>
+			／ <span class="nb"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a></span>
 			／ <span class="nb">3D モデル: <a href="https://skfb.ly/pCtpL" target="_blank" rel="noopener">ハチ公像</a> Elliott Santana</span>・<span class="nb"><a href="https://sketchfab.com/3d-models/seated-santa-claus-89c5ba2f64a74798b66ce8790ed212f2" target="_blank" rel="noopener">サンタ</a> restore50</span><span class="nb">（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>・軽量化）</span>
 		</footer>
 
