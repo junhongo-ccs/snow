@@ -1,0 +1,37 @@
+/* Only for the stories: the capture behind the screen, in place of the 3D view. */
+.story-backdrop {
+	position: fixed;
+	inset: 0;
+	background: #27303b center / cover no-repeat;
+}
+
+/* A part hidden by a story stays hidden whatever its own display is. */
+.story-screen [hidden] { display: none !important; }
+
+/* 見比べ: the frames side by side, wrapping, the page scrolling (the app's own page doesn't). */
+.story-compare {
+	position: fixed;
+	inset: 0;
+	overflow: auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 24px;
+	padding: 16px;
+	background: #12161c;
+}
+.story-compare figure { margin: 0; }
+.story-compare figcaption {
+	margin-bottom: 6px;
+	font-size: var(--fs-label);
+	color: var(--muted);
+}
+.story-compare .frame {
+	overflow: hidden;
+	border: 1px solid var(--line);
+}
+.story-compare iframe {
+	display: block;
+	border: 0;
+	transform-origin: 0 0;
+}

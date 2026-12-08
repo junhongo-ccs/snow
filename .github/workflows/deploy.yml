@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
         env:
           GITHUB_PAGES: 'true'
+      # The screen's parts, beside the page at /snow/storybook/ (after the build, which empties dist).
+      - run: npm run build-storybook
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

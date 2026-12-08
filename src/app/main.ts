@@ -9,12 +9,17 @@ import { createSnowSurface, type SnowMethod } from '../domain/snow/snow-surface'
 import { createReporter } from '../diagnostics/report';
 import { createSnowGrounding } from '../domain/snow/snow-grounding';
 import { createXRLocomotion } from '../xr/xr-locomotion';
-import { createScenarioStore, DEPTH_PRESETS_CM, MAX_DEPTH_CM } from '../domain/snow/scenario-store';
+import { createScenarioStore } from '../domain/snow/scenario-store';
 import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
 import { createTouchStick } from '../experience/touch-stick';
 import { createPerfMeter } from '../diagnostics/perf-meter';
+import { createChoiceGroup } from '../ui/choice-group';
+import { createSnowControls, showHeight } from '../ui/snow-controls';
+import { createPerfSwitches } from '../ui/perf-switches';
+import { createMenu } from '../ui/menu';
+import { VIEW_HINTS, type ViewKind } from '../ui/view-hints';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { snowfallIntensity } from '../domain/snow/scenario-store';
@@ -256,63 +261,36 @@ const street = createStreetView( {
 	stick: touchUI ? createTouchStick( $( '#stick-zone' ) ) : undefined,
 } );
 
+// ─── the menu (src/ui/menu.ts) ──────────────────────────────────────────────
+// It starts open on a wide screen, to show what can be changed, and closed on a phone, to leave it
+// the view.
+const menu = createMenu( { panel: $( '#panel' ), button: $<HTMLButtonElement>( '#menu-toggle' ) } );
+menu.setOpen( ! touchUI && window.innerWidth >= 700 );
+
 // The view's switch: 上空から見る | 地上から見る, the one pressed being where the view is, or is
 // going (rising back, it shows 上空 at once).
-const VIEW_HINTS = touchUI
-	? { street: '左半分：押したまま動かして歩く・右半分：ドラッグで見回す・地面をタップでそこへ移動', above: '1本指で回す・2本指で動かす・ピンチで近づく' }
-	: { street: 'ドラッグで見回す・W A S D（矢印キー）で歩く、Shift で速く・地面をクリックでそこへ移動', above: '左ドラッグで回す・右ドラッグで動かす・ホイールで近づく' };
-const viewButtons = ( [ [ 'above', '上空から見る' ], [ 'street', '地上から見る' ] ] as const ).map( ( [ view, label ] ) => {
+const viewHints = VIEW_HINTS[ touchUI ? 'touch' : 'pc' ];
+const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
+	{ value: 'above', label: '上空から見る' }, { value: 'street', label: '地上から見る' },
+], view => {
 
-	const button = document.createElement( 'button' );
-	button.type = 'button';
-	button.textContent = label;
-	button.addEventListener( 'click', () => {
-
-		if ( view === street.heading ) return;
-		if ( view === 'street' ) street.enter();
-		else street.leave();
-		renderViewUI();
-		// On a phone the menu covers much of the view, and the stick's half: out of the way.
-		if ( touchUI ) setMenuOpen( false );
-
-	} );
-	$( '#view-presets' ).append( button );
-	return { view, button };
+	if ( view === street.heading ) return;
+	if ( view === 'street' ) street.enter();
+	else street.leave();
+	renderViewUI();
+	// On a phone the menu covers much of the view, and the stick's half: out of the way.
+	if ( touchUI ) menu.setOpen( false );
 
 } );
 function renderViewUI() {
 
 	const heading = street.heading;
-	for ( const { view, button } of viewButtons ) button.setAttribute( 'aria-pressed', String( view === heading ) );
-	$( '#view-hint' ).textContent = heading === 'street' ? VIEW_HINTS.street : VIEW_HINTS.above;
+	viewSwitch.setPressed( heading );
+	$( '#view-hint' ).textContent = viewHints[ heading ];
 	// The stick's zone shows on the street (style.css).
 	document.body.classList.toggle( 'in-street', heading === 'street' );
 
 }
-
-// ─── the menu ───────────────────────────────────────────────────────────────
-// A drawer from the left, opened and closed with ☰, on a PC and a phone. It starts open on a wide
-// screen, to show what can be changed, and closed on a phone, to leave it the view. Esc closes it.
-const panel = $( '#panel' );
-const menuButton = $<HTMLButtonElement>( '#menu-toggle' );
-function setMenuOpen( open: boolean ) {
-
-	document.body.classList.toggle( 'menu-open', open );
-	panel.inert = ! open;
-	menuButton.setAttribute( 'aria-expanded', String( open ) );
-	menuButton.setAttribute( 'aria-label', open ? 'メニューを閉じる' : 'メニューを開く' );
-
-}
-
-setMenuOpen( ! touchUI && window.innerWidth >= 700 );
-menuButton.addEventListener( 'click', () => setMenuOpen( ! document.body.classList.contains( 'menu-open' ) ) );
-window.addEventListener( 'keydown', e => {
-
-	if ( e.code !== 'Escape' || ! document.body.classList.contains( 'menu-open' ) ) return;
-	setMenuOpen( false );
-	menuButton.focus();
-
-} );
 
 // The view in the URL, so a link opens the same view (spec F06: conditions that can be
 // reproduced). Read once on opening; written as the view moves, now and then.
@@ -373,12 +351,12 @@ const startEye = new THREE.PerspectiveCamera( 100, 1, 0.1, 2e6 );
 // steps onto half-loaded, coarse ground. The snow's controls still work.
 controls.enabled = false;
 street.setEnabled( false );
-for ( const { button } of viewButtons ) button.disabled = true;
+viewSwitch.setDisabled( true );
 const loadingBar = createLoadingBar( $( '#loading' ), () => {
 
 	if ( ! street.active ) controls.enabled = true;
 	street.setEnabled( true );
-	for ( const { button } of viewButtons ) button.disabled = false;
+	viewSwitch.setDisabled( false );
 	document.body.classList.add( 'loaded' ); // shows the VR button (style.css)
 
 } );
@@ -399,124 +377,50 @@ function updateStatus( dt: number ) {
 
 }
 
-// The panel's slider and presets for the snow's height (M02). They set the store; the height beside
-// the slider shows the snow as it moves there.
+// The menu's snow controls (src/ui/snow-controls.ts): they set the store and show it. Falling snow
+// is off / on, how hard following the height (scenario-store.ts); the clearance needs 'layer' (M06).
 {
 
-	const slider = $<HTMLInputElement>( '#snow-slider' );
-	slider.max = String( MAX_DEPTH_CM );
-	const presets = $( '#snow-presets' );
-	const buttons = DEPTH_PRESETS_CM.map( cm => {
-
-		const button = document.createElement( 'button' );
-		button.type = 'button';
-		button.textContent = `${ cm } cm`;
-		button.addEventListener( 'click', () => store.set( { snowDepthCm: cm } ) );
-		presets.append( button );
-		return { cm, button };
-
+	const snowControls = createSnowControls( {
+		onDepth: cm => store.set( { snowDepthCm: cm } ),
+		onSnowing: on => store.set( { snowing: on } ),
+		onClearance: on => store.set( { clearance: on } ),
 	} );
-	slider.addEventListener( 'input', () => store.set( { snowDepthCm: Number( slider.value ) } ) );
-	// Falling snow (M05): off / on. How hard follows the height (scenario-store.ts).
-	const fallButtons = [ false, true ].map( on => {
-
-		const button = document.createElement( 'button' );
-		button.type = 'button';
-		button.textContent = on ? '入' : '切';
-		button.addEventListener( 'click', () => store.set( { snowing: on } ) );
-		$( '#fall-presets' ).append( button );
-		return { on, button };
-
-	} );
-	store.subscribe( s => {
-
-		for ( const { on, button } of fallButtons ) button.setAttribute( 'aria-pressed', String( on === s.snowing ) );
-
-	} );
-	// The virtual clearance (M06): off / on. 'lift' has no layer to cut.
-	const clearButtons = [ false, true ].map( on => {
-
-		const button = document.createElement( 'button' );
-		button.type = 'button';
-		button.textContent = on ? '入' : '切';
-		button.disabled = snowMethod !== 'layer';
-		button.addEventListener( 'click', () => store.set( { clearance: on } ) );
-		$( '#clear-presets' ).append( button );
-		return { on, button };
-
-	} );
-	store.subscribe( s => {
-
-		for ( const { on, button } of clearButtons ) button.setAttribute( 'aria-pressed', String( on === s.clearance ) );
-
-	} );
-	store.subscribe( s => {
-
-		slider.value = String( s.snowDepthCm );
-		slider.setAttribute( 'aria-valuetext', `${ s.snowDepthCm } cm` );
-		for ( const { cm, button } of buttons ) button.setAttribute( 'aria-pressed', String( cm === s.snowDepthCm ) );
-
-	} );
+	snowControls.setClearanceDisabled( snowMethod !== 'layer' );
+	store.subscribe( s => snowControls.show( s ) );
 
 }
+
 // 重さを調べる (M09): the figures (perf-meter.ts), and switches to take PLATEAU or the snow out, or
 // draw fewer pixels, to see which of them holds the frame back on this device. Not kept in the URL:
 // they are for measuring, not part of a scenario.
 const perfMeter = createPerfMeter( $( '#perf-figures' ), renderer, () => city.status().memoryMB );
-{
-
-	function choices<T>( group: string, options: { value: T, label: string }[], initial: T, apply: ( value: T ) => void ) {
-
-		const buttons = options.map( ( { value, label } ) => {
-
-			const button = document.createElement( 'button' );
-			button.type = 'button';
-			button.textContent = label;
-			button.addEventListener( 'click', () => select( value ) );
-			$( group ).append( button );
-			return { value, button };
-
-		} );
-		function select( value: T ) {
-
-			apply( value );
-			for ( const b of buttons ) b.button.setAttribute( 'aria-pressed', String( b.value === value ) );
-
-		}
-
-		select( initial );
-
-	}
-
-	choices( '#perf-plateau', [ { value: true, label: '出す' }, { value: false, label: '消す' } ], true, on => city.setStructuresShown( on ) );
-	choices( '#perf-snow', [ { value: true, label: '出す' }, { value: false, label: '消す' } ], true, on => {
+createPerfSwitches( {
+	onPlateau: on => city.setStructuresShown( on ),
+	onSnow: on => {
 
 		snow.setHidden( ! on );
 		snowfall.setHidden( ! on );
 
-	} );
-	// Up to the screen's own (capped at 2, as at opening).
-	const ratios = [ 1, 1.5, 2 ].filter( r => r <= DEFAULT_PIXEL_RATIO );
-	if ( ! ratios.includes( DEFAULT_PIXEL_RATIO ) ) ratios.push( DEFAULT_PIXEL_RATIO );
-	choices( '#perf-resolution', ratios.map( r => ( { value: r, label: `${ r }x` } ) ), DEFAULT_PIXEL_RATIO, r => {
+	},
+	pixelRatio: DEFAULT_PIXEL_RATIO,
+	onPixelRatio: r => {
 
 		renderer.setPixelRatio( r );
 		renderer.setSize( window.innerWidth, window.innerHeight );
 
-	} );
-
-}
+	},
+} );
 
 // F06: the snow's height on screen at all times: beside the slider, and beside ☰ while the menu is
 // closed. The rest of the scenario shows in the pressed buttons.
-let shownLabel = '';
+let shownCm = - 1;
 function updateSnowLabel() {
 
-	const label = `${ Math.round( snow.currentDepthMeters() * 100 ) } cm`;
-	if ( label === shownLabel ) return;
-	shownLabel = label;
-	$( '#snow-depth' ).textContent = label;
-	$( '#scenario-chip .depth' ).textContent = label;
+	const cm = Math.round( snow.currentDepthMeters() * 100 );
+	if ( cm === shownCm ) return;
+	shownCm = cm;
+	showHeight( cm );
 
 }
 

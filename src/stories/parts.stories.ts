@@ -1,0 +1,78 @@
+import type { Meta, StoryObj } from '@storybook/html';
+import { ARG_TYPES, DEFAULT_ARGS, mountScreen, type ScreenArgs, type UI } from './mount';
+import './story.css';
+
+// Each part of the screen alone, where it sits on the page. The rest of the screen is hidden; the
+// menu's parts are shown in the menu, with the rest of the menu hidden.
+
+type PartArgs = ScreenArgs & { only?: string[], keep?: string[] };
+
+const meta: Meta<PartArgs> = {
+	title: 'パーツ',
+	id: 'parts',
+	args: DEFAULT_ARGS,
+	argTypes: { ...ARG_TYPES, only: { table: { disable: true } }, keep: { table: { disable: true } } },
+	render: ( { only, keep, ...args }, { globals } ) => mountScreen( args, globals.ui as UI, { only, keep } ),
+};
+export default meta;
+
+type Story = StoryObj<PartArgs>;
+const inMenu = ( ...keep: string[] ) => ( { only: [ '#panel' ], keep } );
+
+export const MenuButton: Story = {
+	name: '☰ と積雪の札',
+	args: { menuOpen: false, only: [ '#menu-toggle', '#scenario-chip' ] },
+};
+
+export const Menu: Story = { name: 'メニュー全体', args: { only: [ '#panel', '#menu-toggle' ] } };
+
+export const SnowHeight: Story = {
+	name: '積雪の高さ',
+	args: { ...inMenu( '.slider-head', '#snow-slider', '#snow-presets' ) },
+};
+
+export const FallAndClearance: Story = {
+	name: '雪を降らせる・仮想除雪',
+	args: { snowing: true, ...inMenu( '#fall-presets', '#clear-presets' ) },
+};
+
+export const ViewSwitch: Story = { name: '視点のスイッチ', args: { ...inMenu( '#view-presets', '#view-hint' ) } };
+
+export const ViewSwitchDisabled: Story = {
+	name: '視点のスイッチ（読み込み中で押せない）',
+	args: { loading: 'progress', ...inMenu( '#view-presets', '#view-hint' ) },
+};
+
+export const Perf: Story = { name: '重さを調べる（開いた）', args: { perfOpen: true, ...inMenu( '#perf' ) } };
+
+export const ErrorBox: Story = {
+	name: 'エラーの欄',
+	args: { error: '地形を読み込めませんでした（Failed to fetch）', ...inMenu( '#status-errors' ) },
+};
+
+export const LoadingProgress: Story = {
+	name: '読み込みの棒（途中）',
+	args: { menuOpen: false, loading: 'progress', progress: 40, only: [ '#loading' ] },
+};
+
+export const LoadingDone: Story = {
+	name: '読み込みの棒（完了）',
+	args: { menuOpen: false, loading: 'done', only: [ '#loading' ] },
+};
+
+// The stick shows only with the phone's UI, so these use it whatever the toolbar says.
+const renderTouch: Story[ 'render' ] = ( { only, keep, ...args } ) => mountScreen( args, 'touch', { only, keep } );
+
+export const StickIdle: Story = {
+	name: 'スティック（待っている・スマホ）',
+	args: { menuOpen: false, view: 'street', only: [ '#stick-zone' ] },
+	render: renderTouch,
+};
+
+export const StickPressed: Story = {
+	name: 'スティック（押している・スマホ）',
+	args: { menuOpen: false, view: 'street', stick: 'pressed', only: [ '#stick-zone' ] },
+	render: renderTouch,
+};
+
+export const Attribution: Story = { name: '出典', args: { menuOpen: false, only: [ '#attribution' ] } };

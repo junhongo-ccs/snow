@@ -12,7 +12,20 @@ npm run dev         # http://localhost:5173/
 npm run dev:https   # LAN に公開し、自己署名の HTTPS で開く（Quest の実機で確かめるとき）
 npm run typecheck
 npm run build
+npm run storybook   # 画面のパーツの一覧 http://localhost:6006/
 ```
+
+### 画面のパーツ（Storybook）
+
+メニュー・☰ と積雪の札・読み込みの棒・スティックなど、画面に重なる UI を、3D を読み込まずに見られます。公開版は https://junhongo-ccs.github.io/snow/storybook/ です（push のたびに作り直します）。
+
+- **画面全体**：上空・地上、メニューの開閉、読み込み中、読み込めなかったときの画面。
+- **パーツ**：部品ごと。メニューの部品は、メニューの中の位置のまま、ほかを隠して出します。
+- **見比べ**：PC（1280×800）・スマホ横（844×390）・スマホ縦（390×844）の3つの枠に、同じ画面を並べます。
+
+上のツールバーの「PC／スマホ」で操作の説明やスティック（スマホの UI）が、画面サイズの切り替えで幅が変わります。下の Controls で積雪の高さなどを変えられます。
+
+本物の index.html と style.css を読み、ボタンは画面と同じコード（src/ui）で作るので、アプリを直せば Storybook も変わります。3D の景色の代わりに、UI を隠して撮った景色（src/stories/backdrops）を後ろに敷いています。景色を撮り直すときは、ここを差し替えます。
 
 公開版は https://junhongo-ccs.github.io/snow/ です。Quest 3 のブラウザで開き、ENTER VR を押すと交差点の真ん中に立ちます（会社の PC など LAN からつなげない環境でも、公開版なら開けます）。
 
