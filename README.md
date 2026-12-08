@@ -15,6 +15,8 @@ npm run build
 npm run storybook   # 画面のパーツの一覧 http://localhost:6006/
 ```
 
+Mac で開発して Quest 3 から直接つなぐ手順（Quest のコンソール、録画の受け取りも）は [docs/setup-mac.md](docs/setup-mac.md) にあります。
+
 ### 画面のパーツ（Storybook）
 
 メニュー・☰ と積雪の札・読み込みの棒・スティックなど、画面に重なる UI を、3D を読み込まずに見られます。公開版は https://junhongo-ccs.github.io/snow/storybook/ です（push のたびに作り直します）。
