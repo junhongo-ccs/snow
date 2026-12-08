@@ -2,7 +2,7 @@
 
 「もし渋谷スクランブル交差点が豪雪地帯だったら」を、PC のブラウザと Meta Quest 3（WebXR）で見るための技術 PoC です。**雪の高さや除雪は仮想のシナリオで、実際の積雪予測や防災判断には使えません。**
 
-いまは M01（渋谷の表示）、M02（積雪深を変える）、M03（一様な積雪、0〜300cm。屋上にも積もる）、M05（降る雪と、もや）、M06（広い車道の仮想除雪）、M07（地上視点）、M08（VR での移動）、M10（雪の上に立つ）までできています。積雪深は、PC では画面左上のスライダーとボタン、VR では A / B ボタンで変えます。仕様は [docs/specification.md](docs/specification.md)、構成は [docs/architecture.md](docs/architecture.md) にあります。
+いまは M01（渋谷の表示）、M02（積雪深を変える）、M03（一様な積雪、0〜300cm。屋上にも積もる）、M05（降る雪と、もや）、M06（広い車道の仮想除雪）、M07（地上視点）、M08（VR での移動）、M10（雪の上に立つ）までできています。ハチ公像（雪に埋まり、深さの目安になる）と、どこかの屋上のへりに座るサンタもいます。積雪深は、PC では画面左上のスライダーとボタン、VR では A / B ボタンで変えます。仕様は [docs/specification.md](docs/specification.md)、構成は [docs/architecture.md](docs/architecture.md) にあります。
 
 ## 動かし方
 
@@ -74,6 +74,32 @@ URL のパラメーターで、見え方を比べられます。
 
 - 建物・橋梁・道路: [国土交通省 PLATEAU](https://www.mlit.go.jp/plateau/)（渋谷区 2025年度 建築物モデル LOD2、橋梁モデル LOD2、交通（道路）モデル LOD2）。道路は、仮想除雪のマスク（`src/data/clearance-mask.png`、`scripts/clearance-mask.py` で作成）に使った。除雪は道路の形に沿った仮想のもので、実際の除雪計画や実績ではない
 - 地形・地図: [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（1m メッシュ標高 `dem1a_png`、航空写真など）
+
+### 3D モデル
+
+どちらも [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) で、スマホと Quest のために軽くして使っています（下の「軽くした手順」）。
+
+- "[渋谷駅ハチ公像 Hachiko Statue Loyal Akita Inu (3D)](https://skfb.ly/pCtpL)" by Elliott Santana is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - `src/figures/models/hachiko.glb`。約 9,300 → 約 5,100 三角形。金属の質感と台座の字の発光を外して、つや消しにしている（`src/figures/hachiko.ts`）
+  - 位置は OpenStreetMap の「忠犬ハチ公像」。向きは、ご主人を待つ駅のほう（ハチ公口、北から時計回りに 70°）。高さは台座込みで約 2m
+- "[Seated Santa Claus](https://sketchfab.com/3d-models/seated-santa-claus-89c5ba2f64a74798b66ce8790ed212f2)" by restore50 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - `src/figures/models/santa.glb`。約 33 万 → 約 1.6 万三角形、22MB → 0.7MB。色のテクスチャだけ残し（512px の JPEG）、凹凸・光沢・発光のテクスチャを外している
+  - 開くたびに、交差点から 20〜150m の、交差点を向いた屋上のへりを1つ選んで座る（`src/figures/santa.ts`）。高さは屋上＋屋上の雪の厚さ
+
+軽くした手順（[glTF Transform](https://gltf-transform.dev/) の CLI）:
+
+```bash
+G="npx -y @gltf-transform/cli@4"
+# サンタ: 色のテクスチャ以外を外してから、三角形を 5% に、テクスチャを 512px の JPEG に
+python -I scripts/glb-base-color-only.py seated_santa_claus.glb santa-a.glb
+$G prune santa-a.glb santa-b.glb && $G weld santa-b.glb santa-c.glb
+$G simplify santa-c.glb santa-d.glb --ratio 0.05 --error 0.01
+$G resize santa-d.glb santa-e.glb --width 512 --height 512
+$G prune santa-e.glb santa-f.glb && $G jpeg santa-f.glb santa.glb --quality 85 --formats png
+# ハチ公像: 三角形を 40% に
+$G weld hachiko_statue_loyal_akita_inu_3d.glb hachiko-a.glb
+$G simplify hachiko-a.glb hachiko-b.glb --ratio 0.4 --error 0.005 && $G prune hachiko-b.glb hachiko.glb
+```
 
 ## 元にしたもの
 

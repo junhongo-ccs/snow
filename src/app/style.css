@@ -427,6 +427,7 @@ body:not( .loaded ) #VRButton { display: none !important; }
 }
 
 #attribution a { color: inherit; }
+#attribution .nb { white-space: nowrap; }
 
 /* The floating stick for walking on the street, on a phone (touch-stick.ts; from naisui-3d's
    style.css): the left half of the screen takes the thumb, as in most games; the base comes to
@@ -449,7 +450,8 @@ body.in-street.touch-ui #stick-zone {
 .stick-base {
 	position: absolute;
 	left: max(28px, env(safe-area-inset-left));
-	bottom: 36px;
+	/* Over the credits, three lines on a phone held upright (#attribution, 2026-12-08). */
+	bottom: 76px;
 	width: 112px;
 	height: 112px;
 	margin: 0;

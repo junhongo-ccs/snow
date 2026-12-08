@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { CityData } from '../data/city-data-adapter';
+import type { RoofSnow } from '../domain/snow/roof-snow';
+import modelUrl from './models/santa.glb?url';
+
+// Santa sitting on the edge of a roof, a different one each time the page opens, his legs over the
+// edge, facing the crossing. He sits on the roof's snow, not in it: as high as the roof plus the
+// slab of snow on it (roof-snow.ts), rising and sinking with it.
+//
+// The roof is picked once the first load is in, from the outer roof edges roof-snow.ts found on
+// the building tiles then shown: one near the crossing, high enough that the legs hang free, low or
+// as high as the towers. Not always seen from the street: finding him, from above too, is part of
+// the fun (the user, 2026-12-08).
+//
+// The model: "Seated Santa Claus" by restore50, CC BY 4.0 (README, 3D モデル), lightened from
+// 330k triangles to about 16k.
+
+// The model's own measures (its units, y up, facing +z): the bottom of the seat, and the front of
+// it, where the legs bend down (measured on the lightened model, 2026-12-08).
+const SEAT_BOTTOM = - 0.40;
+const SEAT_FRONT = 0.02;
+const MODEL_HEIGHT = 1.9;
+// A man sitting, hat and all, about 1.5 m: the seat 0.43 m over his heels.
+const HEIGHT = 1.5; // m
+
+// Which edges will do.
+const NEAR = 20, FAR = 150; // m from the crossing's middle, across
+const LOW = 6; // m at least over the ground below the edge
+const FACING_WITHIN = 45; // degrees between where he looks and the crossing's middle
+const MIN_LENGTH = 1.6; // m of edge to sit on (he is about 1.2 m wide)
+const LEVEL = 0.15; // m: the edge's ends at most this far apart in height
+const FREE_BELOW = 2.5; // m: nothing (a lower roof, an eave) this near under his feet
+
+export function createSanta( { scene, city, roofSnow }: {
+	scene: THREE.Scene,
+	city: CityData,
+	roofSnow: RoofSnow, // the buildings' (main.ts): their edges, and the snow on them
+} ) {
+
+	const santa = new THREE.Group();
+	santa.name = 'santa';
+	santa.visible = false;
+	scene.add( santa );
+
+	new GLTFLoader().loadAsync( modelUrl ).then( gltf => {
+
+		const model = gltf.scene;
+		// Seat front on the group's origin: the group goes on the edge's top.
+		const scale = HEIGHT / MODEL_HEIGHT;
+		model.scale.setScalar( scale );
+		model.position.set( 0, - SEAT_BOTTOM * scale, - SEAT_FRONT * scale );
+		santa.add( model );
+
+	} ).catch( error => console.error( 'サンタを読み込めませんでした', error ) );
+
+	// The edge he sits on: the point on it (scene), and the roof's height there without snow.
+	let seat: THREE.Vector3 | null = null;
+
+	const from = new THREE.Vector3(), to = new THREE.Vector3(), along = new THREE.Vector3();
+	const outward = new THREE.Vector3(), middle = new THREE.Vector3();
+	const UP = new THREE.Vector3( 0, 1, 0 );
+	const cosFacing = Math.cos( FACING_WITHIN * Math.PI / 180 );
+
+	type Candidate = { point: THREE.Vector3, outward: THREE.Vector3 };
+
+	// The edges of the building tiles shown now that would do, before the costlier tests.
+	function candidates(): Candidate[] {
+
+		const found: Candidate[] = [];
+		const tiles = city.buildings.group.children; // the tiles shown (their parents are out)
+		for ( const tile of tiles ) tile.traverse( obj => {
+
+			const mesh = obj as THREE.Mesh;
+			if ( ! mesh.isMesh ) return;
+			const edges = roofSnow.outerEdges( mesh );
+			for ( let i = 0; i < edges.length; i += 6 ) {
+
+				from.fromArray( edges, i ).applyMatrix4( mesh.matrixWorld );
+				to.fromArray( edges, i + 3 ).applyMatrix4( mesh.matrixWorld );
+				if ( Math.abs( from.y - to.y ) > LEVEL ) continue;
+				along.subVectors( to, from ).setY( 0 );
+				const length = along.length();
+				if ( length < MIN_LENGTH ) continue;
+				// Somewhere along it, clear of its ends.
+				const t = 0.5 + ( Math.random() - 0.5 ) * ( 1 - MIN_LENGTH / length );
+				middle.lerpVectors( from, to, t );
+				const across = Math.hypot( middle.x, middle.z );
+				if ( across < NEAR || across > FAR ) continue;
+				// Outside is to the right of from → to seen from above (roof-snow.ts).
+				outward.crossVectors( along, UP ).normalize();
+				if ( - ( outward.x * middle.x + outward.z * middle.z ) / across < cosFacing ) continue;
+				found.push( { point: middle.clone(), outward: outward.clone() } );
+
+			}
+
+		} );
+		return found;
+
+	}
+
+	// High enough over the ground, and nothing just under the feet.
+	function fits( { point, outward }: Candidate ) {
+
+		const outX = point.x + outward.x * 0.7, outZ = point.z + outward.z * 0.7;
+		const ground = city.loadedGroundHeightAt( outX, outZ );
+		if ( ground === null || point.y - ground < LOW ) return false;
+		const below = city.roofBelow( outX, point.y - 0.05, outZ );
+		return below === null || below <= point.y - FREE_BELOW;
+
+	}
+
+	// Picks the roof, once the first load is in (main.ts). False if none would do.
+	function sitDown() {
+
+		const all = candidates();
+		// In a random order, testing until one fits.
+		for ( let i = all.length - 1; i >= 0; i -- ) {
+
+			const j = Math.floor( Math.random() * ( i + 1 ) );
+			[ all[ i ], all[ j ] ] = [ all[ j ], all[ i ] ];
+			if ( ! fits( all[ i ] ) ) continue;
+			seat = all[ i ].point;
+			santa.position.copy( seat );
+			// The model looks along +z; a turn about y by atan2(x, z) faces it along (x, z).
+			santa.rotation.y = Math.atan2( all[ i ].outward.x, all[ i ].outward.z );
+			santa.visible = true;
+			return true;
+
+		}
+
+		return false;
+
+	}
+
+	// Call once a frame: on the snow on the roof.
+	function update() {
+
+		if ( seat ) santa.position.y = seat.y + roofSnow.thickness();
+
+	}
+
+	return { sitDown, update, get seated() { return seat !== null; } };
+
+}

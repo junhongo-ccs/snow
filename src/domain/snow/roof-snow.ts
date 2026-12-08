@@ -36,6 +36,11 @@ const PROBE = 0.05; // m outside the edge's middle
 const SAME_HEIGHT = 0.3; // m: a roof this little lower, or higher, counts as covering the edge
 const CELL = 2; // m: grid cells for finding the roof triangles near a point
 
+// A mesh's outer roof edges, in its own frame, six numbers each: from (x, y, z), to (x, y, z). The
+// roof lies to the left of from → to seen from above, and outside it, to the right, the roof steps
+// down or ends (the slab's side stands there). Numbers, not vectors: kept for every loaded mesh.
+export type RoofEdges = Float32Array;
+
 export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: {
 	tiles: TilesRenderer, // buildings, or bridges: anything with faces that look up
 	// m: the slabs grow with the snow up to this. Thin things (sign tops, poles) can't hold a deep
@@ -100,8 +105,11 @@ export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: 
 
 	}
 
-	// The slab for a mesh's roofs, or null if it has none.
-	function buildSlab( geometry: THREE.BufferGeometry, up: THREE.Vector3 ): THREE.BufferGeometry | null {
+	// Each mesh's outer edges, kept for what sits on them (santa.ts).
+	const edgesOf = new WeakMap<THREE.Mesh, RoofEdges>();
+
+	// The slab for a mesh's roofs, or null if it has none; with its outer edges.
+	function buildSlab( geometry: THREE.BufferGeometry, up: THREE.Vector3 ): { slab: THREE.BufferGeometry, edges: RoofEdges } | null {
 
 		const position = geometry.getAttribute( 'position' );
 		const index = geometry.getIndex();
@@ -256,7 +264,14 @@ export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: 
 		// The bounds before raising: grow them by the deepest snow, so the camera doesn't cull it.
 		slab.computeBoundingSphere();
 		slab.boundingSphere!.radius += 3;
-		return slab;
+		const outerEdges = new Float32Array( outer.length * 6 );
+		outer.forEach( ( { from, to }, i ) => {
+
+			points[ from ].toArray( outerEdges, i * 6 );
+			points[ to ].toArray( outerEdges, i * 6 + 3 );
+
+		} );
+		return { slab, edges: outerEdges };
 
 	}
 
@@ -274,9 +289,10 @@ export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: 
 		for ( const mesh of meshes ) {
 
 			whiten( mesh.material as THREE.Material );
-			const geometry = buildSlab( mesh.geometry, upInMesh( mesh ) );
-			if ( ! geometry ) continue;
-			const slab = new THREE.Mesh( geometry, slabMaterial );
+			const built = buildSlab( mesh.geometry, upInMesh( mesh ) );
+			if ( ! built ) continue;
+			edgesOf.set( mesh, built.edges );
+			const slab = new THREE.Mesh( built.slab, slabMaterial );
 			slab.name = 'roof-snow-slab';
 			// Not for the feet's raycasts: M10 finds the roof below and adds the depth itself.
 			slab.raycast = () => {};
@@ -302,6 +318,15 @@ export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: 
 
 	}
 
-	return { update };
+	// A mesh's outer roof edges (RoofEdges), none if it has no roofs or isn't a loaded tile's.
+	const noEdges: RoofEdges = new Float32Array( 0 );
+	const outerEdges = ( mesh: THREE.Mesh ): RoofEdges => edgesOf.get( mesh ) ?? noEdges;
+
+	// How high the slabs' tops stand over the roofs now (m).
+	const thickness = () => slabLift.value;
+
+	return { update, outerEdges, thickness };
 
 }
+
+export type RoofSnow = ReturnType<typeof addRoofSnow>;

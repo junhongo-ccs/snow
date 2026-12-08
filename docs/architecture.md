@@ -79,6 +79,7 @@ flowchart TB
 - Cesium 向けの降雪の GitHub 実装は、アルゴリズムと見た目の参考にとどめる。
 - タイルの管理（TileManager）には、VR 中も `Scheduler.setXRSession(session)` と XR カメラの位置を渡し続ける。渡さないと VR の中でタイルが読まれない。
 - 画面の UI（メニュー・ボタン列・切り替えスイッチ・積雪の操作・操作の説明）は `src/ui` に置き、アプリ（`main.ts`）と Storybook（`src/stories`）の両方から使う。Storybook は本物の `index.html` と `style.css` を読むので、アプリの UI を直すと Storybook も変わる。
+- 街に置く 3D モデル（ハチ公像、サンタ）は `src/figures` に置く。ハチ公像は地面に立てるだけで、雪の層がその上に描かれて埋まる。サンタは屋根の雪（`roof-snow.ts`）が見つけた外側のへりから座る場所を選び、屋根の雪の厚さだけ持ち上がる。モデルの出典と軽くした手順は README。
 
 ## 2. コンポーネントの責務・依存
 

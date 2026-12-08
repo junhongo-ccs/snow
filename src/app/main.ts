@@ -22,6 +22,8 @@ import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { snowfallIntensity } from '../domain/snow/scenario-store';
 import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type ClearanceWalls } from '../domain/snow/clearance-mask';
+import { createHachiko } from '../figures/hachiko';
+import { createSanta } from '../figures/santa';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
@@ -96,6 +98,26 @@ const snowfall = createSnowfall( { scene, groundHeightAt: ( x, z ) => city.groun
 // And on the roofs and bridge decks: whitening, and a slab as thick as the snow on the ground.
 const roofSnow = addRoofSnow( { tiles: city.buildings, snow, toScene: coords.world.matrix } );
 const bridgeSnow = addRoofSnow( { tiles: city.bridges, snow, toScene: coords.world.matrix } );
+
+// ─── figures (src/figures) ──────────────────────────────────────────────────
+// 忠犬ハチ公像 where it stands, for the snow to bury: the depth against something real. And Santa
+// on a roof's edge, on its snow, a different roof each time.
+const hachiko = createHachiko( { scene, coords, city, groundElevation: site.groundElevation } );
+const santa = createSanta( { scene, city, roofSnow } );
+// He picks his roof from the tiles shown once the first load is in; if none will do yet, he tries
+// again now and then, a few times.
+const SANTA_TRIES = 5;
+let santaTries = 0;
+let sinceSantaTry = Infinity;
+function seatSanta( dt: number ) {
+
+	sinceSantaTry += dt;
+	if ( santa.seated || santaTries >= SANTA_TRIES || sinceSantaTry < 3 ) return;
+	sinceSantaTry = 0;
+	santaTries ++;
+	if ( ! santa.sitDown() && santaTries === SANTA_TRIES ) console.info( 'サンタが座れる屋上のへりが見つかりませんでした' );
+
+}
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
@@ -409,7 +431,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 // Handles for poking at the scene from the dev-tools console.
-if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store, street } } );
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store, street, santa } } );
 
 // Figures for measuring on a Quest, printed by the dev server (src/diagnostics/report.ts).
 const reporter = createReporter( () => {
@@ -485,6 +507,9 @@ renderer.setAnimationLoop( () => {
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
 	roofSnow.update();
 	bridgeSnow.update();
+	hachiko.update( dt );
+	if ( loadingBar.done ) seatSanta( dt );
+	santa.update();
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
