@@ -35,6 +35,10 @@ export type SnowSurface = {
 	currentDepthMeters(): number, // the snow's height now (M10 stands the user on it)
 	update( dt: number ): void, // call after the tiles' update, just before rendering
 	setClearanceMask( mask: ClearanceMask | null ): void, // the cleared roads, or none (M06)
+	// Not drawn at all, whatever the depth (the 重さを調べる switch: how heavy the snow is to draw).
+	// The depth goes on as before, and the feet still stand on it.
+	setHidden( on: boolean ): void,
+	hidden(): boolean,
 	// The snow's depth now in meters, how white it makes what it covers (0..1, full by
 	// COVER_DEPTH) and its color, for other surfaces that take snow (roof-snow.ts). Shared
 	// uniforms: read, don't write.
@@ -70,6 +74,7 @@ export function createSnowSurface( { terrain, method, scene }: {
 	};
 	let target = 0;
 	let current = 0;
+	let hidden = false;
 	// 'layer': each loaded terrain tile's mesh and its snow layer. The layers aren't the tiles'
 	// children: the terrain plugin's raycast walks every mesh in a tile, and would do its work twice
 	// (measured 1.5–2× the time). They sit in the scene and follow their tile each frame instead.
@@ -194,15 +199,15 @@ export function createSnowSurface( { terrain, method, scene }: {
 
 	function apply() {
 
-		uniforms.snowLift.value = current;
-		uniforms.snowCover.value = Math.min( current / COVER_DEPTH, 1 );
+		uniforms.snowLift.value = hidden ? 0 : current;
+		uniforms.snowCover.value = hidden ? 0 : Math.min( current / COVER_DEPTH, 1 );
 
 	}
 
 	// Each layer where its tile is, shown when its tile is and there is snow.
 	function followTiles() {
 
-		const deep = current >= MIN_VISIBLE;
+		const deep = current >= MIN_VISIBLE && ! hidden;
 		for ( const [ ground, layer ] of layers ) {
 
 			layer.visible = deep && shown( ground );
@@ -231,6 +236,13 @@ export function createSnowSurface( { terrain, method, scene }: {
 			apply();
 
 		},
+		setHidden( on ) {
+
+			hidden = on;
+			apply();
+
+		},
+		hidden: () => hidden,
 		targetDepthMeters: () => target,
 		currentDepthMeters: () => current,
 		setClearanceMask( mask ) {

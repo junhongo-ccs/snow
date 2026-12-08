@@ -13,7 +13,7 @@ import { TextureDownscalePlugin } from './texture-downscale-plugin';
 // of snow; the snow modules read the ground from it (groundHeightAt) and draw over it.
 
 export type View = { camera: THREE.Camera, width: number, height: number };
-export type CacheBudget = 'desktop' | 'headset';
+export type CacheBudget = 'desktop' | 'headset' | 'phone';
 export type LoadStatus = {
 	progress: number, // 0..1 over every tileset
 	settled: boolean, // nothing waiting, downloading or parsing
@@ -25,10 +25,12 @@ export type LoadStatus = {
 
 // All tilesets share the library's LRU cache. A full cache refuses new tiles, which then stay
 // missing (on the Quest, "loading" never ends), so keep it as large as the device allows.
-// From naisui-3d (main.ts): desktop 0.75–1 GB, a headset 0.4–0.6 GB.
+// From naisui-3d (main.ts): desktop 0.75–1 GB, a headset 0.4–0.6 GB, a phone 200–280 MB (iPhone's
+// Safari closed naisui-3d's page at 430 MB, and after the second time said "問題が繰り返し起きました").
 const CACHE: Record<CacheBudget, { min: number, max: number }> = {
 	desktop: { min: 0.75 * 2 ** 30, max: 1 * 2 ** 30 },
 	headset: { min: 0.4 * 2 ** 30, max: 0.6 * 2 ** 30 },
+	phone: { min: 200e6, max: 280e6 },
 };
 
 // How fine to load, as the screen error in pixels a tile may show before its children replace
@@ -123,6 +125,9 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	const all = [ terrain, buildings, bridges ];
 	for ( const t of all ) coords.world.add( t.group );
+	// The PLATEAU structures can be taken out for a while (the 重さを調べる switch): not drawn, and
+	// not updated either, so neither their drawing nor their loading costs anything meanwhile.
+	let structuresShown = true;
 
 	function setCacheBudget( budget: CacheBudget ) {
 
@@ -143,6 +148,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 		for ( const t of all ) {
 
+			if ( ! structuresShown && t !== terrain ) continue;
 			if ( t.cameras.length !== views.length || ! views.every( v => t.hasCamera( v.camera ) ) ) {
 
 				t.cameras.slice().forEach( c => t.deleteCamera( c ) );
@@ -171,7 +177,9 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 				return loaded + coming === 0 ? 0 : loaded / ( loaded + coming );
 
 			} )(),
-			settled: stats.every( s => s.queued + s.downloading + s.parsing === 0 ) && all.every( t => t.root !== null || errors.length > 0 ),
+			// (Not counting the structures while they are taken out: their queues wait meanwhile.)
+			settled: stats.every( ( s, i ) => s.queued + s.downloading + s.parsing === 0 || ( ! structuresShown && all[ i ] !== terrain ) )
+				&& all.every( t => t.root !== null || errors.length > 0 ),
 			failed: stats.reduce( ( n, s ) => n + s.failed, 0 ),
 			refused: stats.reduce( ( n, s ) => n + s.refused, 0 ),
 			// One cache for all tilesets, so any of them reports the whole.
@@ -236,9 +244,10 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	function setBuildingsVisible( on: boolean ) {
+	function setStructuresShown( on: boolean ) {
 
-		buildings.group.visible = on;
+		structuresShown = on;
+		buildings.group.visible = bridges.group.visible = on;
 
 	}
 
@@ -253,7 +262,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, groundAtRay, setBuildingsVisible, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, groundAtRay, setStructuresShown, dispose };
 
 }
 

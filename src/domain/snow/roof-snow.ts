@@ -297,7 +297,7 @@ export function addRoofSnow( { tiles, snow, toScene, maxThickness = Infinity }: 
 	// Call once a frame: the slabs show when there is snow.
 	function update() {
 
-		slabMaterial.visible = snow.currentDepthMeters() >= MIN_VISIBLE;
+		slabMaterial.visible = snow.currentDepthMeters() >= MIN_VISIBLE && ! snow.hidden();
 		slabLift.value = Math.min( snow.currentDepthMeters(), maxThickness );
 
 	}

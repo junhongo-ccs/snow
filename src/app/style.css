@@ -40,24 +40,121 @@ html, body {
 
 canvas { display: block; }
 
+canvas { touch-action: none; } /* the view takes every touch: no page scroll or zoom */
+
+/* The menu (main.ts): a drawer from the left, the full height, scrolling inside when the screen is
+   short (a phone held sideways). ☰ opens and closes it; it stays put over the view. Closed, it is
+   slid out of view and inert (main.ts), out of the tab order. */
 #panel {
 	position: fixed;
-	top: 12px;
-	left: 12px;
-	width: 300px;
-	padding: 12px 16px;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 20;
+	width: min(320px, 86vw);
+	padding: 12px 16px max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	background: var(--panel-bg);
-	border: 1px solid var(--line);
-	border-radius: 8px;
+	border-right: 1px solid var(--line);
+	box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
 	font-size: var(--fs-body);
 	line-height: var(--lh-body);
+	transform: translateX(-100%);
+	visibility: hidden;
+	transition: transform 0.25s ease, visibility 0s linear 0.25s;
 }
 
+body.menu-open #panel {
+	transform: none;
+	visibility: visible;
+	transition: transform 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#panel, body.menu-open #panel { transition: none; }
+}
+
+/* Room beside the title for ☰, which sits over the drawer's top left. The title stays at the top as
+   the drawer scrolls, so what scrolls goes under it, not under ☰. */
 #panel h1 {
-	margin: 0 0 4px;
+	position: sticky;
+	top: -12px;
+	z-index: 1;
+	margin: -12px -16px 4px;
+	padding: 12px 16px 6px 60px;
+	background: var(--panel-bg);
+	min-height: 36px;
+	display: flex;
+	align-items: center;
 	font-size: var(--fs-heading);
 	line-height: var(--lh-title);
 }
+
+#menu-toggle {
+	position: fixed;
+	top: 10px;
+	left: max(10px, env(safe-area-inset-left));
+	z-index: 30;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	color: var(--text);
+	background: var(--panel-bg);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+#menu-toggle:focus-visible {
+	outline: 2px solid #1f6fb2;
+	outline-offset: 2px;
+}
+
+/* Three bars; open, they turn into ×. */
+.menu-icon,
+.menu-icon::before,
+.menu-icon::after {
+	display: block;
+	width: 20px;
+	height: 2px;
+	border-radius: 1px;
+	background: currentColor;
+	transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.menu-icon { position: relative; }
+.menu-icon::before,
+.menu-icon::after { content: ""; position: absolute; left: 0; }
+.menu-icon::before { top: -6px; }
+.menu-icon::after { top: 6px; }
+body.menu-open .menu-icon { background: transparent; }
+body.menu-open .menu-icon::before { transform: translateY(6px) rotate(45deg); }
+body.menu-open .menu-icon::after { transform: translateY(-6px) rotate(-45deg); }
+
+/* The depth beside ☰ while the menu is closed (spec F06: always on screen). */
+#scenario-chip {
+	position: fixed;
+	top: 10px;
+	left: calc(max(10px, env(safe-area-inset-left)) + 48px);
+	z-index: 10;
+	margin: 0;
+	min-height: 40px;
+	display: flex;
+	align-items: center;
+	padding: 0 12px;
+	font-size: var(--fs-label);
+	line-height: var(--lh-label);
+	background: var(--panel-bg);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	pointer-events: none;
+}
+
+body.menu-open #scenario-chip { display: none; }
 
 #panel p { margin: 4px 0; }
 
@@ -241,3 +338,85 @@ body:not( .loaded ) #VRButton { display: none !important; }
 }
 
 #attribution a { color: inherit; }
+
+/* 重さを調べる (perf-meter.ts): folded until opened. */
+#perf {
+	margin: 8px 0;
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+	font-size: var(--fs-label);
+	line-height: var(--lh-label);
+}
+
+#perf summary {
+	min-height: 32px;
+	display: flex;
+	align-items: center;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+#perf summary::before { content: "▸"; margin-right: 6px; }
+#perf[open] summary::before { content: "▾"; }
+#perf summary::-webkit-details-marker { display: none; }
+#perf summary { list-style: none; }
+
+.perf-figures {
+	margin: 4px 0 8px;
+	font: inherit;
+	font-size: var(--fs-caption);
+	line-height: var(--lh-caption);
+	font-variant-numeric: tabular-nums;
+	white-space: pre-wrap;
+}
+
+/* The floating stick for walking on the street, on a phone (touch-stick.ts; from naisui-3d's
+   style.css): the left half of the screen takes the thumb, as in most games; the base comes to
+   where it lands and the knob follows it. At rest the base waits, faint, at the bottom left. */
+#stick-zone { display: none; }
+body.in-street.touch-ui #stick-zone {
+	position: fixed;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	z-index: 5;
+	display: block;
+	width: 50%;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.stick-base {
+	position: absolute;
+	left: max(28px, env(safe-area-inset-left));
+	bottom: 36px;
+	width: 112px;
+	height: 112px;
+	margin: 0;
+	border: 2px solid rgb(255 255 255 / 0.55);
+	border-radius: 50%;
+	background: rgb(20 26 36 / 0.3);
+	opacity: 0.6;
+	pointer-events: none;
+}
+
+#stick-zone.active .stick-base { opacity: 1; margin: -56px 0 0 -56px; } /* centered on the thumb (left/top set in touch-stick.ts) */
+
+.stick-knob {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 48px;
+	height: 48px;
+	margin: -24px 0 0 -24px;
+	border-radius: 50%;
+	background: rgb(255 255 255 / 0.85);
+	box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+}
+
+/* On a narrower screen the loading bar goes below ☰ and the depth, out of their way. */
+@media (max-width: 900px) {
+	#loading { top: 60px; }
+}

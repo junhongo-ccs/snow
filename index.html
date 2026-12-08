@@ -6,7 +6,19 @@
 		<title>豪雪の渋谷 VR シミュレーター</title>
 	</head>
 	<body>
-		<aside id="panel">
+		<!-- The menu: a drawer from the left, opened and closed with ☰ (main.ts), on a PC and a phone. -->
+		<button id="menu-toggle" type="button" aria-controls="panel" aria-expanded="false" aria-label="メニューを開く">
+			<span class="menu-icon" aria-hidden="true"></span>
+		</button>
+		<!-- The depth, on screen while the menu is closed too (spec F06: always shown, said to be a scenario). -->
+		<p id="scenario-chip" aria-hidden="true">仮想シナリオ：積雪 <strong>0 cm</strong></p>
+
+		<!-- On a phone, on the street: the left half is a floating stick for walking (touch-stick.ts). -->
+		<div id="stick-zone" aria-label="左半分を押したまま動かして歩く">
+			<div class="stick-base"><div class="stick-knob"></div></div>
+		</div>
+
+		<aside id="panel" aria-label="メニュー">
 			<h1>豪雪の渋谷 VR シミュレーター</h1>
 			<p class="scenario">仮想シナリオ：積雪 <strong id="snow-depth">0 cm</strong></p>
 			<div class="snow-control">
@@ -31,6 +43,19 @@
 			<p id="status-detail" class="note"></p>
 			<p id="status-errors" class="error" role="alert" hidden></p>
 			<p id="view-hint" class="note">左ドラッグで回す・右ドラッグで動かす・ホイールで近づく</p>
+			<details id="perf">
+				<summary>重さを調べる</summary>
+				<pre id="perf-figures" class="perf-figures">測っています…</pre>
+				<div class="snow-control">
+					<span class="control-label">PLATEAU の建物・橋</span>
+					<div id="perf-plateau" class="presets" role="group" aria-label="PLATEAU の建物・橋"></div>
+					<span class="control-label">雪（積雪・屋根・壁・降雪）</span>
+					<div id="perf-snow" class="presets" role="group" aria-label="雪を描くか"></div>
+					<span class="control-label">画面の解像度</span>
+					<div id="perf-resolution" class="presets" role="group" aria-label="画面の解像度"></div>
+				</div>
+				<p class="note">PLATEAU を消すと、描くのも読み込むのも止めます。雪を消すと描くのを止めます（シナリオの積雪深は変わりません）。消したときの fps の上がり方で、どちらが重いかがわかります。出し直した直後は読み込み直すので、数秒は重くなります。</p>
+			</details>
 			<p id="vr-hint" class="note" hidden>ENTER VR で交差点の真ん中に立ちます。左スティックで歩く・右スティックで向きを変える（上下で浮く・沈む）・トリガーで速く・Y で出発点へ・A / B で雪を増やす / 減らす・X で降雪を切り替える・右グリップで仮想除雪を切り替える</p>
 		</aside>
 

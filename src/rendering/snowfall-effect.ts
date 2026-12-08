@@ -120,23 +120,31 @@ export function createSnowfall( { scene, groundHeightAt }: {
 	const sky = ( scene.background as THREE.Color ).clone();
 	const fog = new THREE.FogExp2( HAZE_COLOR, 0 );
 	let intensity: SnowfallIntensity = 'off';
+	let hidden = false; // the 重さを調べる switch: no flakes and no haze, whatever the intensity
 
 	function setIntensity( next: SnowfallIntensity ) {
 
 		intensity = next;
 		geometry.setDrawRange( 0, FLAKES[ next ] );
-		flakes.visible = FLAKES[ next ] > 0;
+		flakes.visible = FLAKES[ next ] > 0 && ! hidden;
 		uniforms.uWind.value.set( ...WIND[ next ] );
 		// The sky whitens with the fall, toward the haze's color.
 		( scene.background as THREE.Color ).copy( sky ).lerp( HAZE_COLOR, next === 'off' ? 0 : next === 'low' ? 0.4 : next === 'medium' ? 0.7 : 1 );
-		scene.fog = next === 'off' ? null : fog;
+		scene.fog = next === 'off' || hidden ? null : fog;
+
+	}
+
+	function setHidden( on: boolean ) {
+
+		hidden = on;
+		setIntensity( intensity );
 
 	}
 
 	// Once a frame, with the eye's position in the scene and the drawn viewport's height (px).
 	function update( dt: number, eye: THREE.Vector3, viewportHeight: number ) {
 
-		if ( intensity === 'off' ) return;
+		if ( intensity === 'off' || hidden ) return;
 		uniforms.uTime.value += dt;
 		uniforms.uEye.value.copy( eye );
 		uniforms.uViewportHalfHeight.value = viewportHeight / 2;
@@ -145,7 +153,7 @@ export function createSnowfall( { scene, groundHeightAt }: {
 
 	}
 
-	return { setIntensity, update, get intensity() { return intensity; } };
+	return { setIntensity, setHidden, update, get intensity() { return intensity; } };
 
 }
 

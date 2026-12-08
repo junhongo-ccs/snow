@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Footing, SnowGrounding } from '../domain/snow/snow-grounding';
+import type { Stick } from './touch-stick';
 
-// Part of M07 CameraExperience: looking around from the street on a PC. From naisui-3d
-// (street.ts), without the phone's orientation sensor (phones come later, spec 1).
+// Part of M07 CameraExperience: looking around from the street on a PC or a phone. From naisui-3d
+// (street.ts), without the phone's orientation sensor.
 //
 // "地上から見る" comes down from the view above to eye height on the spot it was centered on,
 // facing the way it faced. A drag turns and tilts the view; W A S D or the arrow keys walk the way
-// it faces (Shift to hurry); a click on the ground walks there. "上から見る" rises back over the
-// spot, facing the same way.
+// it faces (Shift to hurry), and on a phone the stick (touch-stick.ts); a click or tap on the
+// ground walks there. "上から見る" rises back over the spot, facing the same way.
 //
 // The feet stand on the snow, or a roof under it (M10): the floor is measured a few times a second
 // and the snow's depth added every frame, so the view rises and falls with the snow. While the
@@ -20,6 +21,7 @@ const WALK_SPEED = 4; // m/s; Shift: 4×
 const HURRY = 4;
 const WALK_TIME = 0.6; // s to glide to a clicked point
 const DRAG_TURN = 0.005; // rad per px
+const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move and still walk there
 const MEASURE_INTERVAL = 0.2; // s between measuring the floor under the feet
 const GLIDE_TIME = 1.2; // s to come down from the view above, and to rise back
 const RISE_DISTANCE = 250; // m from the spot, on leaving
@@ -32,13 +34,14 @@ const KEYS: Record<string, [ number, number ]> = {
 
 type Glide = { fromPosition: THREE.Vector3, fromQuaternion: THREE.Quaternion, toPosition: THREE.Vector3, toQuaternion: THREE.Quaternion, t: number, done?: () => void };
 
-export function createStreetView( { camera, controls, canvas, grounding, bounds, groundAtRay }: {
+export function createStreetView( { camera, controls, canvas, grounding, bounds, groundAtRay, stick }: {
 	camera: THREE.PerspectiveCamera,
 	controls: OrbitControls,
 	canvas: HTMLElement,
 	grounding: SnowGrounding,
 	bounds: THREE.Box3,
 	groundAtRay: ( ray: THREE.Raycaster ) => THREE.Vector3 | null, // where a click lands
+	stick?: Stick, // a phone's stick, read each frame
 } ) {
 
 	let active = false;
@@ -151,7 +154,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 		}
 
-		// Walking with the keys: forward is the way the view faces, level.
+		// Walking with the keys or the stick: forward is the way the view faces, level.
 		let mx = 0, my = 0;
 		for ( const key of keys ) {
 
@@ -159,6 +162,8 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 			my += KEYS[ key ][ 1 ];
 
 		}
+
+		if ( enabled && stick && ( stick.x || stick.y ) ) ( { x: mx, y: my } = stick );
 
 		if ( ( mx || my ) && ! holding ) {
 
@@ -239,7 +244,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 	canvas.addEventListener( 'pointerup', e => {
 
 		if ( e.pointerId !== drag?.id ) return;
-		const click = drag.moved < 6;
+		const click = drag.moved < ( e.pointerType === 'mouse' ? TAP_SLOP.mouse : TAP_SLOP.touch );
 		drag = null;
 		if ( active && enabled && click && ! glide && ! holding ) walkToClick( e );
 

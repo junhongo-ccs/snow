@@ -13,6 +13,8 @@ import { createScenarioStore, DEPTH_PRESETS_CM, MAX_DEPTH_CM } from '../domain/s
 import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
+import { createTouchStick } from '../experience/touch-stick';
+import { createPerfMeter } from '../diagnostics/perf-meter';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { SNOWFALL_INTENSITIES, SNOWFALL_LABELS, type SnowfallIntensity } from '../domain/snow/scenario-store';
@@ -31,8 +33,9 @@ import './style.css';
 //                         (both kept up to date as the view moves, spec F06)
 //   ?base=photo|pale|std  the map over the ground (default: the aerial photo)
 //   ?bldg=plain           untextured LOD2 buildings, to compare their weight (Gate G1)
-//   ?tex=<px>             the textured buildings' largest texture side (default 1024; the data's
-//                         own is 4096, which doesn't fit in memory)
+//   ?tex=<px>             the textured buildings' largest texture side (default 1024, a phone 512;
+//                         the data's own is 4096, which doesn't fit in memory)
+//   ?ui=touch|desktop     the phone's screen (stick, lighter tiles) or the PC's, whatever the device
 
 const params = new URLSearchParams( location.search );
 const $ = <T extends HTMLElement>( sel: string ) => document.querySelector( sel ) as T;
@@ -40,12 +43,21 @@ const site = SHIBUYA;
 const askedBase = params.get( 'base' );
 const baseMap: BaseMapKey = askedBase && askedBase in BASE_MAPS ? askedBase as BaseMapKey : 'photo';
 const plainBuildings = params.get( 'bldg' ) === 'plain';
-const DEFAULT_TEXTURE_SIZE = 1024;
+// A phone or tablet (or ?ui=touch, to try it on a PC): the stick on the street, and tiles in a
+// smaller memory. Quest's browser counts as a touch screen too (its controllers' rays act as
+// fingers), but it is no phone: it needs the headset's memory and its controls.
+const isQuest = navigator.userAgent.includes( 'Quest' );
+const touchUI = params.get( 'ui' ) === 'touch' || ( params.get( 'ui' ) !== 'desktop' && ! isQuest && matchMedia( '(pointer: coarse)' ).matches );
+// The textures take most of the tiles' memory: on a phone a quarter of the PC's, to fit its budget
+// (city-data-adapter.ts, CACHE.phone).
+const DEFAULT_TEXTURE_SIZE = touchUI ? 512 : 1024;
 const textureSize = Number( params.get( 'tex' ) ) > 0 ? Number( params.get( 'tex' ) ) : DEFAULT_TEXTURE_SIZE;
+if ( touchUI ) document.body.classList.add( 'touch-ui' );
 
 // ─── renderer / scene ───────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
-renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
+const DEFAULT_PIXEL_RATIO = Math.min( window.devicePixelRatio, 2 );
+renderer.setPixelRatio( DEFAULT_PIXEL_RATIO );
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.xr.enabled = true;
 document.body.appendChild( renderer.domElement );
@@ -68,6 +80,7 @@ scene.add( rig );
 
 // ─── the city (M01) ─────────────────────────────────────────────────────────
 const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize } );
+if ( touchUI ) city.setCacheBudget( 'phone' );
 
 // ─── the snow (M03) ─────────────────────────────────────────────────────────
 const snowMethod: SnowMethod = params.get( 'snowMethod' ) === 'lift' ? 'lift' : 'layer';
@@ -235,15 +248,19 @@ const xrSnow = createXRSnowControl( { renderer, rig, store, currentDepthCm: () =
 const street = createStreetView( {
 	camera, controls, canvas: renderer.domElement, grounding, bounds: coords.bounds,
 	groundAtRay: ray => city.groundAtRay( ray ),
+	stick: touchUI ? createTouchStick( $( '#stick-zone' ) ) : undefined,
 } );
 
 const viewButton = $<HTMLButtonElement>( '#view-toggle' );
+const VIEW_HINTS = touchUI
+	? { street: '左半分：押したまま動かして歩く・右半分：ドラッグで見回す・地面をタップでそこへ移動', above: '1本指で回す・2本指で動かす・ピンチで近づく' }
+	: { street: 'ドラッグで見回す・W A S D（矢印キー）で歩く、Shift で速く・地面をクリックでそこへ移動', above: '左ドラッグで回す・右ドラッグで動かす・ホイールで近づく' };
 function renderViewUI() {
 
 	viewButton.textContent = street.active ? '上から見る' : '地上から見る';
-	$( '#view-hint' ).textContent = street.active
-		? 'ドラッグで見回す・W A S D（矢印キー）で歩く、Shift で速く・地面をクリックでそこへ移動'
-		: '左ドラッグで回す・右ドラッグで動かす・ホイールで近づく';
+	$( '#view-hint' ).textContent = street.active ? VIEW_HINTS.street : VIEW_HINTS.above;
+	// The stick's zone shows on the street (style.css).
+	document.body.classList.toggle( 'in-street', street.active );
 
 }
 
@@ -252,6 +269,32 @@ viewButton.addEventListener( 'click', () => {
 	if ( street.active ) street.leave();
 	else street.enter();
 	renderViewUI();
+	// On a phone the menu covers much of the view, and the stick's half: out of the way.
+	if ( touchUI ) setMenuOpen( false );
+
+} );
+
+// ─── the menu ───────────────────────────────────────────────────────────────
+// A drawer from the left, opened and closed with ☰, on a PC and a phone. It starts open on a wide
+// screen, to show what can be changed, and closed on a phone, to leave it the view. Esc closes it.
+const panel = $( '#panel' );
+const menuButton = $<HTMLButtonElement>( '#menu-toggle' );
+function setMenuOpen( open: boolean ) {
+
+	document.body.classList.toggle( 'menu-open', open );
+	panel.inert = ! open;
+	menuButton.setAttribute( 'aria-expanded', String( open ) );
+	menuButton.setAttribute( 'aria-label', open ? 'メニューを閉じる' : 'メニューを開く' );
+
+}
+
+setMenuOpen( ! touchUI && window.innerWidth >= 700 );
+menuButton.addEventListener( 'click', () => setMenuOpen( ! document.body.classList.contains( 'menu-open' ) ) );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code !== 'Escape' || ! document.body.classList.contains( 'menu-open' ) ) return;
+	setMenuOpen( false );
+	menuButton.focus();
 
 } );
 
@@ -452,6 +495,54 @@ $( '#snow-method' ).textContent = snowMethod === 'lift' ? '地面を持ち上げ
 	} );
 
 }
+// 重さを調べる (M09): the figures (perf-meter.ts), and switches to take PLATEAU or the snow out, or
+// draw fewer pixels, to see which of them holds the frame back on this device. Not kept in the URL:
+// they are for measuring, not part of a scenario.
+const perfMeter = createPerfMeter( $( '#perf-figures' ), renderer, () => city.status().memoryMB );
+{
+
+	function choices<T>( group: string, options: { value: T, label: string }[], initial: T, apply: ( value: T ) => void ) {
+
+		const buttons = options.map( ( { value, label } ) => {
+
+			const button = document.createElement( 'button' );
+			button.type = 'button';
+			button.textContent = label;
+			button.addEventListener( 'click', () => select( value ) );
+			$( group ).append( button );
+			return { value, button };
+
+		} );
+		function select( value: T ) {
+
+			apply( value );
+			for ( const b of buttons ) b.button.setAttribute( 'aria-pressed', String( b.value === value ) );
+
+		}
+
+		select( initial );
+
+	}
+
+	choices( '#perf-plateau', [ { value: true, label: '出す' }, { value: false, label: '消す' } ], true, on => city.setStructuresShown( on ) );
+	choices( '#perf-snow', [ { value: true, label: '出す' }, { value: false, label: '消す' } ], true, on => {
+
+		snow.setHidden( ! on );
+		snowfall.setHidden( ! on );
+
+	} );
+	// Up to the screen's own (capped at 2, as at opening).
+	const ratios = [ 1, 1.5, 2 ].filter( r => r <= DEFAULT_PIXEL_RATIO );
+	if ( ! ratios.includes( DEFAULT_PIXEL_RATIO ) ) ratios.push( DEFAULT_PIXEL_RATIO );
+	choices( '#perf-resolution', ratios.map( r => ( { value: r, label: `${ r }x` } ) ), DEFAULT_PIXEL_RATIO, r => {
+
+		renderer.setPixelRatio( r );
+		renderer.setSize( window.innerWidth, window.innerHeight );
+
+	} );
+
+}
+
 // F06: the depth on screen at all times, said to be a scenario.
 let shownLabel = '';
 function updateSnowLabel() {
@@ -462,6 +553,7 @@ function updateSnowLabel() {
 	if ( label === shownLabel ) return;
 	shownLabel = label;
 	$( '#snow-depth' ).textContent = label;
+	$( '#scenario-chip strong' ).textContent = label;
 
 }
 
@@ -502,6 +594,7 @@ const eyePosition = new THREE.Vector3();
 
 renderer.setAnimationLoop( () => {
 
+	const start = performance.now();
 	const frameTime = clock.getDelta();
 	const dt = Math.min( frameTime, 0.1 );
 	const xr = renderer.xr;
@@ -546,7 +639,9 @@ renderer.setAnimationLoop( () => {
 
 	}
 
+	const t0 = performance.now();
 	city.update( views );
+	const t1 = performance.now();
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
 	roofSnow.update();
 	bridgeSnow.update();
@@ -554,9 +649,13 @@ renderer.setAnimationLoop( () => {
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
 	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
+	const t2 = performance.now();
 	updateSnowLabel();
 	updateStatus( dt );
+	const t3 = performance.now();
 	renderer.render( scene, camera );
+	const t4 = performance.now();
 	reporter.frame( frameTime );
+	perfMeter.frame( frameTime, { tiles: t1 - t0, snow: t2 - t1, render: t4 - t3, other: t4 - start - ( t1 - t0 ) - ( t2 - t1 ) - ( t4 - t3 ) } );
 
 } );
