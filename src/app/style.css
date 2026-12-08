@@ -75,14 +75,14 @@ body.menu-open #panel {
 	#panel, body.menu-open #panel { transition: none; }
 }
 
-/* Room beside the title for ☰, which sits over the drawer's top left. The title stays at the top as
-   the drawer scrolls, so what scrolls goes under it, not under ☰. */
+/* The title, with room on its right for ×, which sits in the drawer's top right while it is open.
+   It stays at the top as the drawer scrolls, so what scrolls goes under it, not under ×. */
 #panel h1 {
 	position: sticky;
 	top: -12px;
 	z-index: 1;
 	margin: -12px -16px 4px;
-	padding: 12px 16px 6px 60px;
+	padding: 12px 52px 6px 16px;
 	background: var(--panel-bg);
 	min-height: 36px;
 	display: flex;
@@ -107,6 +107,19 @@ body.menu-open #panel {
 	border-radius: 8px;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
+	transition: left 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+/* Open, ☰ becomes × at the drawer's top right, part of the drawer (no box of its own), and moves
+   there with the drawer as it slides. */
+body.menu-open #menu-toggle {
+	left: calc(min(320px, 86vw) - 48px);
+	background: transparent;
+	border-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#menu-toggle { transition: none; }
 }
 
 #menu-toggle:focus-visible {
