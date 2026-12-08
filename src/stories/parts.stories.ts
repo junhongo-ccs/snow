@@ -33,7 +33,7 @@ export const SnowHeight: Story = {
 
 export const FallAndClearance: Story = {
 	name: '雪を降らせる・仮想除雪',
-	args: { snowing: true, ...inMenu( '#fall-presets', '#clear-presets' ) },
+	args: { snowing: true, ...inMenu( '#fall-toggle', '#clear-toggle' ) },
 };
 
 export const ViewSwitch: Story = { name: '視点のスイッチ', args: { ...inMenu( '#view-presets', '#view-hint' ) } };
@@ -42,8 +42,6 @@ export const ViewSwitchDisabled: Story = {
 	name: '視点のスイッチ（読み込み中で押せない）',
 	args: { loading: 'progress', ...inMenu( '#view-presets', '#view-hint' ) },
 };
-
-export const Perf: Story = { name: '重さを調べる（開いた）', args: { perfOpen: true, ...inMenu( '#perf' ) } };
 
 export const ErrorBox: Story = {
 	name: 'エラーの欄',

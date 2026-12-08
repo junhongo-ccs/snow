@@ -383,7 +383,7 @@ export function createClearanceWalls( { mask, snow, scene, terrain, groundHeight
 
 		}
 
-		mesh.visible = enabled && snow.currentDepthMeters() >= MIN_VISIBLE && ! snow.hidden();
+		mesh.visible = enabled && snow.currentDepthMeters() >= MIN_VISIBLE;
 		if ( restandFrom < 0 || ! columns ) return;
 		const position = mesh.geometry.getAttribute( 'position' ) as THREE.BufferAttribute;
 		const total = columns.length / 2;

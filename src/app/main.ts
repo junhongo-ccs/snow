@@ -14,10 +14,8 @@ import { createXRSnowControl } from '../xr/xr-snow-control';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
 import { createTouchStick } from '../experience/touch-stick';
-import { createPerfMeter } from '../diagnostics/perf-meter';
 import { createChoiceGroup } from '../ui/choice-group';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
-import { createPerfSwitches } from '../ui/perf-switches';
 import { createMenu } from '../ui/menu';
 import { VIEW_HINTS, type ViewKind } from '../ui/view-hints';
 import { createLoadingBar } from './loading-bar';
@@ -62,8 +60,7 @@ if ( touchUI ) document.body.classList.add( 'touch-ui' );
 
 // ─── renderer / scene ───────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
-const DEFAULT_PIXEL_RATIO = Math.min( window.devicePixelRatio, 2 );
-renderer.setPixelRatio( DEFAULT_PIXEL_RATIO );
+renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.xr.enabled = true;
 document.body.appendChild( renderer.domElement );
@@ -391,27 +388,6 @@ function updateStatus( dt: number ) {
 
 }
 
-// 重さを調べる (M09): the figures (perf-meter.ts), and switches to take PLATEAU or the snow out, or
-// draw fewer pixels, to see which of them holds the frame back on this device. Not kept in the URL:
-// they are for measuring, not part of a scenario.
-const perfMeter = createPerfMeter( $( '#perf-figures' ), renderer, () => city.status().memoryMB );
-createPerfSwitches( {
-	onPlateau: on => city.setStructuresShown( on ),
-	onSnow: on => {
-
-		snow.setHidden( ! on );
-		snowfall.setHidden( ! on );
-
-	},
-	pixelRatio: DEFAULT_PIXEL_RATIO,
-	onPixelRatio: r => {
-
-		renderer.setPixelRatio( r );
-		renderer.setSize( window.innerWidth, window.innerHeight );
-
-	},
-} );
-
 // F06: the snow's height on screen at all times: beside the slider, and beside ☰ while the menu is
 // closed. The rest of the scenario shows in the pressed buttons.
 let shownCm = - 1;
@@ -461,7 +437,6 @@ const eyePosition = new THREE.Vector3();
 
 renderer.setAnimationLoop( () => {
 
-	const start = performance.now();
 	const frameTime = clock.getDelta();
 	const dt = Math.min( frameTime, 0.1 );
 	const xr = renderer.xr;
@@ -506,9 +481,7 @@ renderer.setAnimationLoop( () => {
 
 	}
 
-	const t0 = performance.now();
 	city.update( views );
-	const t1 = performance.now();
 	snow.update( dt ); // after the tiles' update: the layers follow the tiles shown this frame
 	roofSnow.update();
 	bridgeSnow.update();
@@ -516,13 +489,9 @@ renderer.setAnimationLoop( () => {
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
 	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
-	const t2 = performance.now();
 	updateSnowLabel();
 	updateStatus( dt );
-	const t3 = performance.now();
 	renderer.render( scene, camera );
-	const t4 = performance.now();
 	reporter.frame( frameTime );
-	perfMeter.frame( frameTime, { tiles: t1 - t0, snow: t2 - t1, render: t4 - t3, other: t4 - start - ( t1 - t0 ) - ( t2 - t1 ) - ( t4 - t3 ) } );
 
 } );

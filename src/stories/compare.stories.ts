@@ -1,13 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/html';
 import './story.css';
 
-// One screen on a PC and on a phone held either way, side by side. Each frame opens the story at the
-// device's real size (iframe.html), so the layout's width breaks and fixed parts come out as on the
-// device; then it is scaled down to fit.
+// One screen on a PC and on a phone held upright, side by side (a phone is held upright only:
+// specification.md, 2026-12-08). Each frame opens the story at the device's real size (iframe.html), so the
+// layout's width breaks and fixed parts come out as on the device; then it is scaled down to fit.
 
 const FRAMES = [
 	{ label: 'PC 1280×800', width: 1280, height: 800, ui: 'pc' },
-	{ label: 'スマホ横 844×390', width: 844, height: 390, ui: 'touch' },
 	{ label: 'スマホ縦 390×844', width: 390, height: 844, ui: 'touch' },
 ] as const;
 

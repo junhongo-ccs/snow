@@ -125,9 +125,6 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	const all = [ terrain, buildings, bridges ];
 	for ( const t of all ) coords.world.add( t.group );
-	// The PLATEAU structures can be taken out for a while (the 重さを調べる switch): not drawn, and
-	// not updated either, so neither their drawing nor their loading costs anything meanwhile.
-	let structuresShown = true;
 
 	function setCacheBudget( budget: CacheBudget ) {
 
@@ -148,7 +145,6 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 		for ( const t of all ) {
 
-			if ( ! structuresShown && t !== terrain ) continue;
 			if ( t.cameras.length !== views.length || ! views.every( v => t.hasCamera( v.camera ) ) ) {
 
 				t.cameras.slice().forEach( c => t.deleteCamera( c ) );
@@ -177,9 +173,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 				return loaded + coming === 0 ? 0 : loaded / ( loaded + coming );
 
 			} )(),
-			// (Not counting the structures while they are taken out: their queues wait meanwhile.)
-			settled: stats.every( ( s, i ) => s.queued + s.downloading + s.parsing === 0 || ( ! structuresShown && all[ i ] !== terrain ) )
-				&& all.every( t => t.root !== null || errors.length > 0 ),
+			settled: stats.every( s => s.queued + s.downloading + s.parsing === 0 ) && all.every( t => t.root !== null || errors.length > 0 ),
 			failed: stats.reduce( ( n, s ) => n + s.failed, 0 ),
 			refused: stats.reduce( ( n, s ) => n + s.refused, 0 ),
 			// One cache for all tilesets, so any of them reports the whole.
@@ -244,13 +238,6 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	function setStructuresShown( on: boolean ) {
-
-		structuresShown = on;
-		buildings.group.visible = bridges.group.visible = on;
-
-	}
-
 	function dispose() {
 
 		for ( const t of all ) {
@@ -262,7 +249,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, groundAtRay, setStructuresShown, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, groundAtRay, dispose };
 
 }
 

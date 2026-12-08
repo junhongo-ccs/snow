@@ -1,6 +1,6 @@
-// A row of buttons of which one is pressed: the snow's height presets, 雪を降らせる, 仮想除雪, the
-// view's switch, and 重さを調べる's switches (style.css: .presets). Shared by the page (main.ts) and
-// the Storybook stories (src/stories), so both show the same thing.
+// A row of buttons of which one is pressed: the snow's height presets, and the view's switch
+// (style.css: .presets, .view-presets). Shared by the page (main.ts) and the Storybook stories
+// (src/stories), so both show the same thing.
 
 export type Choice<T> = { value: T, label: string };
 

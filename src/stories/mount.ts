@@ -5,7 +5,6 @@ import standingImage from './backdrops/street.jpg';
 import { createChoiceGroup } from '../ui/choice-group';
 import { createMenu } from '../ui/menu';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
-import { createPerfSwitches } from '../ui/perf-switches';
 import { VIEW_HINTS, type ViewKind } from '../ui/view-hints';
 import { createLoadingBar } from '../app/loading-bar';
 import { createTouchStick } from '../experience/touch-stick';
@@ -26,7 +25,6 @@ export type ScreenArgs = {
 	loading: 'none' | 'progress' | 'done', // the first load's bar: gone, part way, or just done
 	progress: number, // %, while loading
 	error: string, // the error box's text; empty, it is hidden
-	perfOpen: boolean,
 	stick: 'idle' | 'pressed',
 };
 
@@ -39,7 +37,6 @@ export const DEFAULT_ARGS: ScreenArgs = {
 	loading: 'none',
 	progress: 40,
 	error: '',
-	perfOpen: false,
 	stick: 'idle',
 };
 
@@ -53,16 +50,8 @@ export const ARG_TYPES = {
 	loading: { name: '読み込みの棒', control: 'inline-radio', options: [ 'none', 'progress', 'done' ] },
 	progress: { name: '読み込み (%)', control: { type: 'range', min: 0, max: 99, step: 1 } },
 	error: { name: 'エラーの文', control: 'text' },
-	perfOpen: { name: '重さを調べるを開く', control: 'boolean' },
 	stick: { name: 'スティック', control: 'inline-radio', options: [ 'idle', 'pressed' ] },
 } as const;
-
-const SAMPLE_PERF = [
-	'58 fps（1フレーム 17.2 ms・最も遅い 24.1 ms）',
-	'JS の処理 6.3 ms：タイル 2.1・雪 1.4・描画の指示 2.2・その他 0.6',
-	'描く回数 412・三角形 186万・メモリ 230 MB',
-	'→ JS は軽い。遅いなら GPU（描く側）が重い',
-].join( '\n' );
 
 const page = new DOMParser().parseFromString( pageHtml, 'text/html' );
 
@@ -131,11 +120,6 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 	setView( a.view );
 	viewSwitch.setDisabled( a.loading === 'progress' );
 
-	// ── 重さを調べる: the switches do nothing here; the figures are an example
-	createPerfSwitches( { onPlateau() {}, onSnow() {}, pixelRatio: 2, onPixelRatio() {}, root } );
-	$( '#perf-figures' ).textContent = SAMPLE_PERF;
-	( $( '#perf' ) as HTMLDetailsElement ).open = a.perfOpen;
-
 	// ── the first load's bar
 	const loading = $( '#loading' );
 	if ( a.loading === 'none' ) loading.classList.add( 'gone' );
@@ -182,19 +166,13 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 
 }
 
-// In the menu, hide all but the kept parts (and the label just before each, if it has one).
+// In the menu, hide all but the kept parts.
 function keepInMenu( panel: HTMLElement, keep: string[] ) {
 
 	const kept = new Set<Element>( [ panel.querySelector( 'h1' )! ] );
 	for ( const sel of keep ) {
 
-		for ( const el of panel.querySelectorAll( sel ) ) {
-
-			kept.add( el );
-			const label = el.previousElementSibling;
-			if ( label?.classList.contains( 'control-label' ) ) kept.add( label );
-
-		}
+		for ( const el of panel.querySelectorAll( sel ) ) kept.add( el );
 
 	}
 
