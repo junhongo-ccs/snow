@@ -8,7 +8,8 @@
 	--line: #3a4654;
 	--error: #ffb4ab;
 	--off: #64707f; /* a switch that is off, the slider's empty side: 3:1 against the menu */
-	/* A switch that is on: a calmer blue, cold as snow yet warm (the user, 2026-12-08). */
+	/* A switch that is on, the slider's filled side and thumb: a calmer blue, cold as snow yet warm
+	   (the user, 2026-12-08). */
 	--on: #297aa0;
 	--scrollbar: #8b8c8c; /* the menu's scrollbar, when it is too tall for the screen: a quiet gray */
 	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
@@ -79,14 +80,17 @@ body.menu-open #panel {
 	position: sticky;
 	top: -12px;
 	z-index: 1;
-	margin: -12px -16px 4px;
-	padding: 12px 52px 6px 16px;
+	margin: -12px -16px 12px;
+	padding: 12px 52px 12px 16px;
 	background: var(--panel-bg);
 	min-height: 36px;
 	display: flex;
 	align-items: center;
 	font-size: var(--fs-heading);
 	line-height: var(--lh-title);
+	/* The title bar's own bottom edge, from side to side, unlike the lines between the menu's parts
+	   (the user, 2026-12-08); it stays with the title as the menu scrolls. */
+	border-bottom: 1px solid var(--line);
 }
 
 #menu-toggle {
@@ -207,7 +211,7 @@ body.menu-open #scenario-chip { display: none; }
 body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 
 /* The slider, drawn here rather than by the browser, whose thumb can't be made bigger for a finger
-   (body.touch-ui below). Left of the thumb is filled blue up to --fill (snow-controls.ts). */
+   (body.touch-ui below). Left of the thumb is filled with --on up to --fill (snow-controls.ts). */
 .snow-control input[type="range"] {
 	--thumb: 18px;
 	-webkit-appearance: none;
@@ -223,13 +227,13 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 .snow-control input[type="range"]::-webkit-slider-runnable-track {
 	height: 6px;
 	border-radius: 3px;
-	background: linear-gradient(to right, #1f6fb2 var(--fill, 0%), var(--off) var(--fill, 0%));
+	background: linear-gradient(to right, var(--on) var(--fill, 0%), var(--off) var(--fill, 0%));
 }
 
 .snow-control input[type="range"]::-moz-range-track {
 	height: 6px;
 	border-radius: 3px;
-	background: linear-gradient(to right, #1f6fb2 var(--fill, 0%), var(--off) var(--fill, 0%));
+	background: linear-gradient(to right, var(--on) var(--fill, 0%), var(--off) var(--fill, 0%));
 }
 
 .snow-control input[type="range"]::-webkit-slider-thumb {
@@ -239,7 +243,7 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 	margin-top: calc((6px - var(--thumb)) / 2);
 	border: 0;
 	border-radius: 50%;
-	background: #1f6fb2;
+	background: var(--on);
 	box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
@@ -248,7 +252,7 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 	height: var(--thumb);
 	border: 0;
 	border-radius: 50%;
-	background: #1f6fb2;
+	background: var(--on);
 	box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
