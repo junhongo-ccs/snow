@@ -71,8 +71,9 @@ function colors() {
 		muted: v( '--muted', '#a3afbc' ),
 		line: v( '--line', '#3a4654' ),
 		pressedText: '#1f6fb2', // a pressed preset's letters, on white (style.css .presets)
-		buttonHover: '#e3efff', // 降参, white, under the ray
-		buttonPressed: '#c4dcff', // and pressed
+		buttonInk: '#0f5c32', // 降参's words and icon, on white (style.css .santa-button)
+		buttonHover: '#e3f2e8', // 降参, white, under the ray
+		buttonPressed: '#c3e3cd', // and pressed
 		viewFrame: '#8a919d', // the view switch's gray (style.css .view-presets)
 		viewText: '#16191e',
 		hover: 'rgb(255 255 255 / 0.10)', // under the ray: VR has no cursor, so this shows where it points
@@ -243,8 +244,8 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 		}
 
 		// A button, not a row, so it stands apart from the radar: as wide as the view switch, its
-		// corners, white with blue words (the user, 2026-12-09). On white the hover and the press
-		// tint it blue, as the white overlay would not show.
+		// corners, white with dark green words and icon (the user, 2026-12-09). On white the hover
+		// and the press tint it green, as the white overlay would not show.
 		const h = 32, x = PAD, w = inner;
 		const fill = state.pressed === 'santa' ? c.buttonPressed : state.hover === 'santa' ? c.buttonHover : '#fff';
 		rect( x, y, w, h, 8, fill );
@@ -252,8 +253,8 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 		ctx.font = font( 14, true );
 		const label = '降参（サンタの場所へ）';
 		const lx = x + ( w - 20 - 8 - ctx.measureText( label ).width ) / 2;
-		icon( content.santaIcon, lx, y + ( h - 20 ) / 2, c.pressedText );
-		text( label, lx + 28, y + h / 2, 14, c.pressedText, { bold: true } );
+		icon( content.santaIcon, lx, y + ( h - 20 ) / 2, c.buttonInk );
+		text( label, lx + 28, y + h / 2, 14, c.buttonInk, { bold: true } );
 		y += h;
 
 	}

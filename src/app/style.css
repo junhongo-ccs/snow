@@ -309,8 +309,8 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 #santa-distance { font-size: var(--fs-body); line-height: var(--lh-label); }
 
 /* 降参（サンタの場所へ）: a button, not a row, so it stands apart from the radar above it: as wide
-   as the view's switch, its corners, white with blue words (the user, 2026-12-09). The same on the
-   panel in VR (src/xr/hand-panel-face.ts). */
+   as the view's switch, its corners, white, its words and icon a dark green, 8:1 (the user's
+   choice of proposals, 2026-12-09). The same on the panel in VR (src/xr/hand-panel-face.ts). */
 .santa-button {
 	display: flex;
 	align-items: center;
@@ -321,15 +321,15 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 	padding: 4px 8px;
 	font: inherit;
 	font-weight: bold;
-	color: #1f6fb2;
+	color: #0f5c32;
 	background: #fff;
 	border: 0;
 	border-radius: 8px;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
 }
-@media (hover: hover) { .santa-button:hover { background: #e3efff; } }
-.santa-button:active { background: #c4dcff; }
+@media (hover: hover) { .santa-button:hover { background: #e3f2e8; } }
+.santa-button:active { background: #c3e3cd; }
 
 /* The view's switch: one gray frame, the chosen side white with blue letters (2026-12-08, the
    user's drawing). The other side's dark letters keep 4.5:1 against the gray. */
