@@ -519,7 +519,7 @@ renderer.setAnimationLoop( () => {
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
-	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height );
+	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height, xr.isPresenting );
 	updateSnowLabel();
 	updateStatus( dt );
 	renderer.render( scene, camera );

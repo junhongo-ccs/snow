@@ -26,7 +26,12 @@ const FALL_SPEED = 1.0; // m/s, about a real snowflake's
 const FLAKE_SIZE = 0.06; // m across
 const HAZE_HEIGHT = 30; // m above the ground: the haze thins above this, in proportion
 const HAZE_COLOR = new THREE.Color( '#dfe5ea' );
-const MAX_POINT = 32; // px
+// The largest a flake is drawn (px). Near flakes are big and see-through, and many overlap in
+// front of the eye: on the Quest 3, drawn twice (an eye each) at high resolution, that much
+// painting dropped frames at the heavy fall (stutter, and black at the edges of view when the
+// head turned, from the headset filling in the late frame). So VR caps them smaller.
+const MAX_POINT = 32;
+const MAX_POINT_VR = 8;
 
 export function createSnowfall( { scene, groundHeightAt }: {
 	scene: THREE.Scene,
@@ -58,6 +63,7 @@ export function createSnowfall( { scene, groundHeightAt }: {
 		uWind: { value: new THREE.Vector2() },
 		uSize: { value: FLAKE_SIZE },
 		uViewportHalfHeight: { value: 500 },
+		uMaxPoint: { value: MAX_POINT },
 	};
 
 	// The renderer uses a logarithmic depth buffer: a custom shader must write depth the same way,
@@ -77,6 +83,7 @@ export function createSnowfall( { scene, groundHeightAt }: {
 			uniform vec2 uWind;
 			uniform float uSize;
 			uniform float uViewportHalfHeight;
+			uniform float uMaxPoint;
 			varying float vAlpha;
 			void main() {
 				float swirl = aPhase * 6.2832;
@@ -90,9 +97,9 @@ export function createSnowfall( { scene, groundHeightAt }: {
 				vec4 mvPosition = viewMatrix * vec4( uEye + offset, 1.0 );
 				gl_Position = projectionMatrix * mvPosition;
 				// The flake's size on screen; at least a pixel and a half, so distant ones still show,
-				// and at most MAX_POINT px, so a flake brushing the eye doesn't fill a large part of the
-				// view (the Quest is short of fill rate, and draws each eye apart).
-				gl_PointSize = clamp( uSize * projectionMatrix[ 1 ][ 1 ] * uViewportHalfHeight / -mvPosition.z, 1.5, ${ MAX_POINT.toFixed( 1 ) } );
+				// and at most uMaxPoint px, so a flake brushing the eye doesn't fill a large part of the
+				// view (see MAX_POINT_VR).
+				gl_PointSize = clamp( uSize * projectionMatrix[ 1 ][ 1 ] * uViewportHalfHeight / -mvPosition.z, 1.5, uMaxPoint );
 				#include <logdepthbuf_vertex>
 			}
 		`,
@@ -133,13 +140,15 @@ export function createSnowfall( { scene, groundHeightAt }: {
 
 	}
 
-	// Once a frame, with the eye's position in the scene and the drawn viewport's height (px).
-	function update( dt: number, eye: THREE.Vector3, viewportHeight: number ) {
+	// Once a frame, with the eye's position in the scene, the drawn viewport's height (px) and
+	// whether it is drawn in a headset.
+	function update( dt: number, eye: THREE.Vector3, viewportHeight: number, inVR: boolean ) {
 
 		if ( intensity === 'off' ) return;
 		uniforms.uTime.value += dt;
 		uniforms.uEye.value.copy( eye );
 		uniforms.uViewportHalfHeight.value = viewportHeight / 2;
+		uniforms.uMaxPoint.value = inVR ? MAX_POINT_VR : MAX_POINT;
 		const ground = groundHeightAt( eye.x, eye.z ) ?? 0;
 		fog.density = HAZE[ intensity ] / Math.max( 1, ( eye.y - ground ) / HAZE_HEIGHT );
 
