@@ -11,6 +11,8 @@ import { createSnowGrounding } from '../domain/snow/snow-grounding';
 import { createXRLocomotion } from '../xr/xr-locomotion';
 import { createScenarioStore } from '../domain/snow/scenario-store';
 import { createXRSnowControl } from '../xr/xr-snow-control';
+import { createXRHandPanel } from '../xr/xr-hand-panel';
+import { panelContent } from '../xr/hand-panel-face';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
 import { createTouchStick } from '../experience/touch-stick';
@@ -21,7 +23,7 @@ import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
 import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
-import { snowfallIntensity } from '../domain/snow/scenario-store';
+import { DEPTH_PRESETS_CM, snowfallIntensity } from '../domain/snow/scenario-store';
 import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type ClearanceWalls } from '../domain/snow/clearance-mask';
 import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
@@ -279,8 +281,52 @@ initXREntry( {
 const grounding = createSnowGrounding( { city, snow, clearedAt } );
 const locomotion = createXRLocomotion( { renderer, camera, rig, grounding, bounds: coords.bounds, startPose: vrStartPose } );
 
-// The depth in VR: A / B on the right controller, and a card over the left hand (M02).
-const xrSnow = createXRSnowControl( { renderer, rig, store, currentDepthCm: () => snow.currentDepthMeters() * 100 } );
+// The snow in VR: A / B on the right controller, X / Y on the left (M02, M05, M06).
+const xrSnow = createXRSnowControl( { renderer, store } );
+
+// The panel on the left hand, pressed with the right hand's ray (xr-hand-panel.ts).
+const xrPanel = createXRHandPanel( {
+	renderer, rig,
+	content: panelContent( document, DEPTH_PRESETS_CM ),
+	read: () => {
+
+		const at = santa.where();
+		return {
+			cm: Math.round( snow.currentDepthMeters() * 100 ),
+			targetCm: Math.round( store.get().snowDepthCm ),
+			santa: at !== null,
+			radar: at && radarFrom( camera, at.middle ),
+		};
+
+	},
+	onPreset: cm => store.set( { snowDepthCm: cm } ),
+	onView: view => locomotion.arrive( view === 'street' ? vrStartPose() : vrAbovePose() ),
+	onSanta: () => {
+
+		const at = santa.where();
+		if ( at ) locomotion.arrive( vrSantaPose( at ) );
+
+	},
+} );
+
+// 上空へ in VR: where the page's view from above is, looking the same way (level: the head looks
+// down itself).
+function vrAbovePose(): Pose {
+
+	const eye = new THREE.Vector3( - 230, 190, - 250 );
+	return { position: eye.clone().setY( eye.y - EYE_HEIGHT ), yaw: Math.atan2( eye.x, eye.z ) };
+
+}
+
+// 降参 in VR: in the air in front of Santa, a little above him, facing him.
+const VR_SANTA_DISTANCE = 6; // m
+const VR_SANTA_ABOVE = 2; // m, the eyes over his middle
+function vrSantaPose( at: { middle: THREE.Vector3, facing: THREE.Vector3 } ): Pose {
+
+	const eye = at.middle.clone().addScaledVector( at.facing, VR_SANTA_DISTANCE ).setY( at.middle.y + VR_SANTA_ABOVE );
+	return { position: eye.clone().setY( eye.y - EYE_HEIGHT ), yaw: Math.atan2( at.facing.x, at.facing.z ) };
+
+}
 
 // ─── the view from the street (M07) ─────────────────────────────────────────
 const street = createStreetView( {
@@ -525,6 +571,7 @@ renderer.setAnimationLoop( () => {
 
 		locomotion.update( dt );
 		xrSnow.update( dt );
+		xrPanel.update( dt );
 
 	} else if ( street.active ) {
 

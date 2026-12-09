@@ -12,7 +12,7 @@ import { drawRadar, radarWords, type Radar } from '../ui/santa-radar';
 
 export const PANEL_WIDTH = 320; // CSS px, as the page's menu
 export const SCALE = 40 / 14; // canvas px per CSS px
-export const PANEL_MAX_HEIGHT = 640; // CSS px, with a folded part open
+export const PANEL_MAX_HEIGHT = 720; // CSS px, with a folded part open (how to move, the tallest)
 export const PANEL_PX = { width: Math.round( PANEL_WIDTH * SCALE ), height: Math.round( PANEL_MAX_HEIGHT * SCALE ) };
 
 export type PanelView = 'above' | 'street';

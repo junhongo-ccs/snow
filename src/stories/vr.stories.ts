@@ -1,14 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/html';
 import { ARG_TYPES, DEFAULT_ARGS, mountScreen, type ScreenArgs, type UI } from './mount';
-import { CARD_PX, drawCard } from '../xr/xr-snow-control';
-import { DEPTH_PRESETS_CM, SNOWFALL_LABELS, snowfallIntensity } from '../domain/snow/scenario-store';
+import { DEPTH_PRESETS_CM } from '../domain/snow/scenario-store';
 import { PANEL_PX, SCALE, paintPanel, panelContent, type PanelFold, type PanelItem, type PanelView } from '../xr/hand-panel-face';
 import pageHtml from 'virtual:page-html';
 import standingImage from './backdrops/street.jpg';
 import './story.css';
 
 // VR's UI: what the Quest's browser shows before entering (ENTER VR, and VR's controls in the
-// menu), and the card over the left hand inside VR, drawn by the same code as in the headset.
+// menu), and the panel on the left hand inside VR, drawn by the same code as in the headset.
 
 const meta: Meta = { title: 'VR', id: 'vr' };
 export default meta;
@@ -62,7 +61,7 @@ export const HandPanel: StoryObj<PanelArgs> = {
 		hover: { name: '光線が指している所', control: 'select', options: [ 'none', ...PANEL_ITEMS ] },
 		pressed: { name: '右トリガーを引いている', control: 'boolean' },
 		scale: { name: '縮小', control: { type: 'range', min: 0.3, max: 1, step: 0.05 } },
-		radar: { name: 'サンタレーダー（案）', control: 'boolean' },
+		radar: { name: 'サンタレーダー', control: 'boolean' },
 		radarAngle: { name: 'サンタの向き（°、右回り、0 が正面）', control: { type: 'range', min: - 180, max: 180, step: 5 } },
 		radarAcross: { name: 'サンタまで、地図の上で (m)', control: { type: 'range', min: 0, max: 400, step: 5 } },
 		radarAbove: { name: 'サンタの高さ、自分から (m、下はマイナス)', control: { type: 'range', min: - 200, max: 200, step: 5 } },
@@ -91,39 +90,6 @@ export const HandPanel: StoryObj<PanelArgs> = {
 		shown.getContext( '2d' )!.drawImage( canvas, 0, 0 );
 		shown.style.width = `${ shown.width * scale }px`;
 		root.append( backdrop, shown );
-		return root;
-
-	},
-};
-
-// ── inside VR: the card over the left hand
-
-type CardArgs = { depth: number, snowing: boolean, clearance: boolean, fps: number, scale: number };
-
-export const HandCard: StoryObj<CardArgs> = {
-	name: '左手の札（VR の中）',
-	args: { depth: 150, snowing: true, clearance: false, fps: 72, scale: 0.5 },
-	argTypes: {
-		depth: { name: '積雪の高さ (cm)', control: { type: 'range', min: 0, max: 300, step: 10 } },
-		snowing: { name: '雪を降らせる', control: 'boolean' },
-		clearance: { name: '仮想除雪', control: 'boolean' },
-		fps: { name: 'fps', control: { type: 'range', min: 0, max: 90, step: 1 } },
-		scale: { name: '縮小', control: { type: 'range', min: 0.3, max: 1, step: 0.05 } },
-	},
-	render: ( { depth, snowing, clearance, fps, scale } ) => {
-
-		const root = document.createElement( 'div' );
-		root.className = 'story-screen story-vr-card';
-		const backdrop = document.createElement( 'div' );
-		backdrop.className = 'story-backdrop';
-		backdrop.style.backgroundImage = `url(${ standingImage })`;
-		const canvas = document.createElement( 'canvas' );
-		canvas.width = CARD_PX.width;
-		canvas.height = CARD_PX.height;
-		canvas.style.width = `${ CARD_PX.width * scale }px`;
-		const fall = SNOWFALL_LABELS[ snowfallIntensity( { snowDepthCm: depth, snowing, clearance } ) ];
-		drawCard( canvas.getContext( '2d' )!, { cm: depth, fall, clearance, fps } );
-		root.append( backdrop, canvas );
 		return root;
 
 	},

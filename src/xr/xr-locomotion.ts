@@ -12,7 +12,8 @@ import type { Pose } from './xr-entry';
 //   left trigger   4× speed while held (the right one is kept for pointing, 2026-12-09)
 //
 // The face buttons are all the snow's (xr-snow-control.ts): Y, which took the user back to where
-// VR started, was pressed by mistake for a snow button beside X (the user, 2026-12-09).
+// VR started, was pressed by mistake for a snow button beside X (the user, 2026-12-09). Going to
+// the street, above, or to Santa is on the panel on the left hand (xr-hand-panel.ts, `arrive`).
 //
 // The feet stay on the floor M10 gives: the snow, or a roof. Standing on it, the user goes up and
 // down with it as the snow deepens or melts; risen into the air (right stick), the user stays
@@ -45,10 +46,26 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 	let standing = true;
 	let settling = false; // stand on the next floor measured, however far it is
 
-	function arrive( pose: Pose ) {
+	// Puts the user at a pose: the head over its position and facing its yaw, wherever the user
+	// stands and looks in the room (the rig is the room). The feet at its height: on a floor, or in
+	// the air (left there, as the first measure finds the floor far below: 上空へ, 降参).
+	const local = new THREE.Vector3();
+	const look = new THREE.Vector3();
+	// (On entering, `camera` still has the page's view, not the head's: the rig alone, then.)
+	function arrive( pose: Pose, fromHead = true ) {
 
-		rig.position.copy( pose.position );
-		rig.rotation.set( 0, pose.yaw, 0 );
+		let yaw = pose.yaw;
+		local.set( 0, 0, 0 );
+		if ( fromHead ) {
+
+			look.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion );
+			yaw -= Math.atan2( - look.x, - look.z );
+			local.set( camera.position.x, 0, camera.position.z ).applyAxisAngle( rig.up, yaw );
+
+		}
+
+		rig.position.copy( pose.position ).sub( local );
+		rig.rotation.set( 0, yaw, 0 );
 		footing = null;
 		sinceMeasure = Infinity;
 		standing = true;
@@ -66,7 +83,7 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 
 	}
 
-	renderer.xr.addEventListener( 'sessionstart', () => arrive( startPose() ) );
+	renderer.xr.addEventListener( 'sessionstart', () => arrive( startPose(), false ) );
 
 	function update( dt: number ) {
 
@@ -161,6 +178,6 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 
 	}
 
-	return { update, settle };
+	return { update, settle, arrive };
 
 }
