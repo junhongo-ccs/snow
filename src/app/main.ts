@@ -214,11 +214,21 @@ controls.screenSpacePanning = false;
 // turn and two to move, as naisui-3d's other version.
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
-// Over the crossing from the north-west, looking down toward the station's towers. (From the
-// south-east, Shibuya Scramble Square, 230 m, stands in front of the crossing and hides it.)
-camera.position.set( - 230, 190, - 250 );
-controls.target.set( 0, 0, 0 );
-controls.update();
+// Right over the middle of the crossing, facing as VR starts (north-west, toward Center-gai) and
+// looking down, so the first 地上へ, straight down, stands the user where VR starts (the user,
+// 2026-12-09: "初期位置は交差点の真ん中"). It was 340 m north-west of it, looking at it, which was
+// wider, but going down from there missed the crossing.
+const START_HEIGHT = 190; // m
+const START_PITCH = 50 * Math.PI / 180; // looking down
+{
+
+	const { at, facing } = site.vrStart;
+	const toward = coords.toLocal( facing[ 0 ], facing[ 1 ], 0 ).sub( coords.toLocal( at[ 0 ], at[ 1 ], 0 ) ).setY( 0 ).normalize();
+	camera.position.set( 0, START_HEIGHT, 0 );
+	controls.target.copy( toward.multiplyScalar( START_HEIGHT / Math.tan( START_PITCH ) ) );
+	controls.update();
+
+}
 
 // Keep the point looked at within the bounds (dragging could slide it off to where nothing is
 // shown); the camera moves with it, so the view keeps its angle.
@@ -359,8 +369,8 @@ const aboveKeys = createAboveKeys( {
 const menu = createMenu( { panel: $( '#panel' ), button: $<HTMLButtonElement>( '#menu-toggle' ) } );
 menu.setOpen( ! touchUI && window.innerWidth >= 700 );
 
-// The view's switch: 上空から見る | 地上から見る, the one pressed being where the view is, or is
-// going (rising back, it shows 上空 at once).
+// The switch: 上空へ | 地上へ, an elevator straight up and down (street-view.ts), the one pressed
+// being where the user is, or is going (going up, it shows 上空 at once).
 const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
 	{ value: 'above', label: VIEW_LABELS.above }, { value: 'street', label: VIEW_LABELS.street },
 ], view => {

@@ -4,8 +4,12 @@
 
 export type ViewKind = 'above' | 'street';
 
-// The view's names, on its switch and in 操作方法's label.
-export const VIEW_LABELS: Record<ViewKind, string> = { above: '上空から見る', street: '地上から見る' };
+// The switch's words: where the user goes, as an elevator, the same as in VR. Not "上空から見る":
+// the user is someone in the town going up and down, not a camera placed to look (the user,
+// 2026-12-09: "見る　で、ぼくのオントロジーとあなたのオントロジーが違う").
+export const VIEW_LABELS: Record<ViewKind, string> = { above: '上空へ', street: '地上へ' };
+// Where the user is, in 操作方法's label.
+const PLACE_LABELS: Record<ViewKind, string> = { above: '上空', street: '地上' };
 
 type HowTo = readonly ( readonly [ string, string ] )[];
 
@@ -24,7 +28,7 @@ export const VIEW_HINTS: Record<'pc' | 'touch', Record<ViewKind, HowTo>> = {
 // PC the two views move differently, and the label shows which one is meant.
 export function showHowTo( ui: 'pc' | 'touch', view: ViewKind, root: ParentNode = document ) {
 
-	root.querySelector( '#howto-view' )!.textContent = VIEW_LABELS[ view ];
+	root.querySelector( '#howto-view' )!.textContent = PLACE_LABELS[ view ];
 	root.querySelector( '#view-hint' )!.replaceChildren( ...VIEW_HINTS[ ui ][ view ].map( ( [ how, what ] ) => {
 
 		const item = document.createElement( 'li' );

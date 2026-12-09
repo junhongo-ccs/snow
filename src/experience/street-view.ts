@@ -6,10 +6,13 @@ import type { Stick } from './touch-stick';
 // Part of M07 CameraExperience: looking around from the street on a PC or a phone. From naisui-3d
 // (street.ts), without the phone's orientation sensor.
 //
-// "地上から見る" comes down from the view above to eye height on the spot it was centered on,
-// facing the way it faced. A drag turns and tilts the view; W A S D or the arrow keys walk the way
-// it faces (Shift to hurry), and on a phone the stick (touch-stick.ts); a click or tap on the
-// ground walks there. "上空から見る" rises back over the spot, facing the same way.
+// 地上へ and 上空へ are an elevator (the user, 2026-12-09): straight down from where the user is in
+// the air, and straight back up, facing the same way, so going up and down near Santa doesn't move
+// the user away from him. Down on whatever is below, a roof too: the point is not the ground, and
+// a roof is a place to look down from. (They came down on the spot the view was centered on, and
+// rose 250 m back from it: each trip moved the user.) On the street a drag turns and tilts the
+// view; W A S D or the arrow keys walk the way it faces (Shift to hurry), and on a phone the stick
+// (touch-stick.ts); a click or tap on the ground walks there.
 //
 // The feet stand on the snow, or a roof under it (M10): the floor is measured a few times a second
 // and the snow's depth added every frame, so the view rises and falls with the snow.
@@ -21,12 +24,9 @@ const WALK_TIME = 0.6; // s to glide to a clicked point
 const DRAG_TURN = 0.005; // rad per px
 const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move and still walk there
 const MEASURE_INTERVAL = 0.2; // s between measuring the floor under the feet
-const GLIDE_TIME = 1.2; // s to come down from the view above, and to rise back
-// On leaving, over the spot, near: about 55 m up and back, looking down at it. From 250 m it was
-// as high as the first view, and seemed to go back over the crossing (the user, 2026-12-09:
-// "せっかく近づいたのにまた交差点の空中に戻された").
-const RISE_DISTANCE = 80; // m from the spot
-const RISE_PITCH = 45 * Math.PI / 180; // looking down
+const GLIDE_TIME = 1.2; // s to come down, and to go up
+const RISE = 60; // m over the feet, for 上空へ (as in VR, main.ts VR_RISE)
+const RISE_PITCH = 45 * Math.PI / 180; // looking down ahead, up there
 
 const KEYS: Record<string, [ number, number ]> = {
 	KeyW: [ 0, 1 ], ArrowUp: [ 0, 1 ], KeyS: [ 0, - 1 ], ArrowDown: [ 0, - 1 ],
@@ -67,15 +67,18 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 	}
 
-	// Come down on the spot the view above is centered on, facing the way it faced.
+	// 地上へ: straight down from where the user is, onto the snow or a roof, facing the way the view
+	// faced, level.
 	function enter() {
 
 		if ( active ) return;
-		const { x, z } = controls.target;
+		const { x, z } = camera.position;
 		feet.set( x, controls.target.y, z );
 		footing = grounding.measure( x, 5000, z );
 		feet.y = floorHere() ?? feet.y;
-		const toward = controls.target.clone().sub( camera.position );
+		// The way it faced on the ground: where it looked, or, looking straight down, the screen's top.
+		const toward = camera.getWorldDirection( new THREE.Vector3() ).setY( 0 );
+		if ( toward.lengthSq() < 1e-6 ) toward.set( 0, 1, 0 ).applyQuaternion( camera.quaternion );
 		yaw = Math.atan2( - toward.x, - toward.z );
 		pitch = 0;
 		sinceMeasure = 0;
@@ -89,18 +92,17 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 	}
 
-	// Rise back over the spot, facing the same way, and hand the view back to the orbit controls.
+	// 上空へ: straight up over the feet, facing the same way and looking down ahead, and hand the view
+	// to the orbit controls, which turn it round the point looked at.
 	function leave() {
 
 		if ( ! active || glide ) return;
 		const forward = new THREE.Vector3( - Math.sin( yaw ), 0, - Math.cos( yaw ) );
-		const toPosition = feet.clone()
-			.addScaledVector( forward, - RISE_DISTANCE * Math.cos( RISE_PITCH ) )
-			.setY( feet.y + RISE_DISTANCE * Math.sin( RISE_PITCH ) );
+		const toPosition = feet.clone().setY( feet.y + RISE );
+		const spot = feet.clone().addScaledVector( forward, RISE / Math.tan( RISE_PITCH ) );
 		const toQuaternion = new THREE.Quaternion().setFromRotationMatrix(
-			new THREE.Matrix4().lookAt( toPosition, feet, camera.up ),
+			new THREE.Matrix4().lookAt( toPosition, spot, camera.up ),
 		);
-		const spot = feet.clone();
 		walk = null;
 		glide = {
 			fromPosition: camera.position.clone(), fromQuaternion: camera.quaternion.clone(),
