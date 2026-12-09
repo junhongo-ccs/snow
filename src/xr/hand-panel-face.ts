@@ -59,7 +59,7 @@ const RULE = 12; // above and below a line between parts
 const FONT_FAMILY = 'system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif';
 const VIEW_LABELS: Record<PanelView, string> = { above: '上空へ', street: '地上へ' };
 const RADAR_SIZE = 80; // CSS px across
-const FOLD_LABELS: Record<PanelFold, string> ={ howto: '操作方法（VR の中では）', credits: '出典' };
+const FOLD_LABELS: Record<PanelFold, string> ={ howto: '操作方法', credits: '出典' };
 
 function colors() {
 

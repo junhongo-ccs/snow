@@ -21,21 +21,12 @@ const screen = ( args: Partial<ScreenArgs> & { only?: string[], keep?: string[] 
 	render: ( { only, keep, ...rest }, { globals } ) => mountScreen( rest as ScreenArgs, globals.ui as UI, { only, keep } ),
 } );
 
-export const QuestScreen: StoryObj = {
-	name: 'Quest のブラウザ・メニューを閉じた（ENTER VR）',
-	...screen( { menuOpen: false } ),
-};
+// No menu there, only ENTER VR once loaded (style.css body.headset).
+export const QuestScreen: StoryObj = { name: 'Quest のブラウザ（読み込み後・ENTER VR）', ...screen( {} ) };
 
-export const QuestMenu: StoryObj = { name: 'Quest のブラウザ・メニューを開いた', ...screen( {} ) };
-
-export const EnterVRButton: StoryObj = {
-	name: 'ENTER VR ボタン',
-	...screen( { menuOpen: false, only: [ '#VRButton' ] } ),
-};
-
-export const VRControls: StoryObj = {
-	name: 'メニューの操作方法（VR の中では）',
-	...screen( { only: [ '#panel' ], keep: [ '.howto' ] } ),
+export const QuestLoading: StoryObj = {
+	name: 'Quest のブラウザ（読み込み中）',
+	...screen( { loading: 'progress', progress: 40 } ),
 };
 
 // ── inside VR: the panel on the left hand (hand-panel-face.ts), pointed at with the right hand

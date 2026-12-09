@@ -29,7 +29,7 @@ export type ScreenArgs = {
 	progress: number, // %, while loading
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
-	headset: boolean, // opened in a headset's browser (the Quest's): ENTER VR, and VR's controls in the menu
+	headset: boolean, // opened in a headset's browser (the Quest's): no menu, only ENTER VR
 	santa: boolean, // Santa sat on a roof: サンタレーダー and 降参（サンタの場所へ） show in the menu
 };
 
@@ -172,7 +172,7 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 	// ── in a headset's browser, as main.ts does when VR can be entered
 	if ( a.headset ) {
 
-		$( '#vr-hint' ).hidden = false;
+		body.classList.add( 'headset' );
 		root.append( enterVRButton() );
 
 	}

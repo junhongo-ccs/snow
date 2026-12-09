@@ -11,7 +11,7 @@ type HowTo = readonly ( readonly [ string, string ] )[];
 
 export const VIEW_HINTS: Record<'pc' | 'touch', Record<ViewKind, HowTo>> = {
 	pc: {
-		above: [ [ '左ドラッグ', '回す' ], [ '右ドラッグ', '動かす' ], [ 'ホイール', '近づく' ] ],
+		above: [ [ '左ドラッグ', '動かす' ], [ '右ドラッグ', '回す・傾ける' ], [ 'ホイール', '近づく' ], [ 'W A S D（矢印キー）', '進む' ], [ 'Shift', '速く進む' ] ],
 		street: [ [ 'ドラッグ', '見回す' ], [ 'W A S D（矢印キー）', '歩く' ], [ 'Shift', '速く歩く' ], [ '地面をクリック', 'そこへ移動' ] ],
 	},
 	touch: {

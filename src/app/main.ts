@@ -28,6 +28,7 @@ import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type Clear
 import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
 import { createOrbitGlide } from '../experience/orbit-glide';
+import { createAboveKeys } from '../experience/above-keys';
 import { drawRadar, radarFrom, radarWords } from '../ui/santa-radar';
 import './style.css';
 
@@ -207,6 +208,11 @@ controls.maxPolarAngle = Math.PI * 0.49;
 controls.minDistance = 20;
 controls.maxDistance = coords.extent * 2;
 controls.screenSpacePanning = false;
+// As a map, as naisui-3d's PLATEAU version: the left button grabs the town and slides it level, the
+// right turns it (up and down: how steeply it is looked down on). Turning round the crossing on the
+// left button, a small drag swung it round (the user, 2026-12-09). A phone keeps one finger to
+// turn and two to move, as naisui-3d's other version.
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
 // Over the crossing from the north-west, looking down toward the station's towers. (From the
 // south-east, Shibuya Scramble Square, 230 m, stands in front of the crossing and hides it.)
@@ -272,7 +278,7 @@ initXREntry( {
 
 		vrCapable = true;
 		city.setCacheBudget( 'headset' );
-		$( '#vr-hint' ).hidden = false;
+		document.body.classList.add( 'headset' ); // only ENTER VR on the page (style.css)
 
 	},
 } );
@@ -300,7 +306,7 @@ const xrPanel = createXRHandPanel( {
 
 	},
 	onPreset: cm => store.set( { snowDepthCm: cm } ),
-	onView: view => locomotion.arrive( view === 'street' ? vrStartPose() : vrAbovePose() ),
+	onView: view => locomotion.arrive( vrPoseHere( view === 'street' ? 0 : VR_RISE ) ),
 	onSanta: () => {
 
 		const at = santa.where();
@@ -309,12 +315,18 @@ const xrPanel = createXRHandPanel( {
 	},
 } );
 
-// 上空へ in VR: where the page's view from above is, looking the same way (level: the head looks
-// down itself).
-function vrAbovePose(): Pose {
+// 上空へ・地上へ in VR: up or down where the user is, facing the same way, as on a PC (the user,
+// 2026-12-09: "その場の空中や地上へ"; VR starts in the crossing's middle). Down on the top of what
+// is under the head: the snow, or a roof's.
+const VR_RISE = 60; // m over the floor, for 上空へ
+const headAt = new THREE.Vector3(), headLook = new THREE.Vector3();
+function vrPoseHere( above: number ): Pose {
 
-	const eye = new THREE.Vector3( - 230, 190, - 250 );
-	return { position: eye.clone().setY( eye.y - EYE_HEIGHT ), yaw: Math.atan2( eye.x, eye.z ) };
+	camera.getWorldPosition( headAt );
+	camera.getWorldDirection( headLook );
+	const floor = grounding.floor( grounding.measure( headAt.x, 5000, headAt.z ) );
+	const feet = Number.isFinite( floor ) ? floor : rig.position.y;
+	return { position: headAt.clone().setY( feet + above ), yaw: Math.atan2( - headLook.x, - headLook.z ) };
 
 }
 
@@ -335,6 +347,12 @@ const street = createStreetView( {
 	stick: touchUI ? createTouchStick( $( '#stick-zone' ) ) : undefined,
 } );
 
+// W A S D over the town, from above (above-keys.ts).
+const aboveKeys = createAboveKeys( {
+	camera, controls, bounds: coords.bounds,
+	taking: () => ! street.active && ! orbitGlide.gliding && ! renderer.xr.isPresenting,
+} );
+
 // ─── the menu (src/ui/menu.ts) ──────────────────────────────────────────────
 // It starts open on a wide screen, to show what can be changed, and closed on a phone, to leave it
 // the view.
@@ -348,6 +366,7 @@ const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
 ], view => {
 
 	if ( view === street.heading || orbitGlide.gliding ) return;
+	aboveKeys.stop();
 	if ( view === 'street' ) street.enter();
 	else street.leave();
 	renderViewUI();
@@ -370,6 +389,7 @@ $( '#santa-button' ).addEventListener( 'click', () => {
 		.addScaledVector( at.facing, SANTA_VIEW_DISTANCE * Math.cos( SANTA_VIEW_PITCH ) )
 		.setY( at.middle.y + SANTA_VIEW_DISTANCE * Math.sin( SANTA_VIEW_PITCH ) );
 	if ( street.active ) street.quit();
+	aboveKeys.stop();
 	orbitGlide.to( position, at.middle );
 	renderViewUI();
 	if ( touchUI ) menu.setOpen( false );
@@ -585,6 +605,7 @@ renderer.setAnimationLoop( () => {
 
 	} else {
 
+		aboveKeys.update( dt );
 		controls.update();
 		keepInBounds();
 		keepAboveGround( dt );

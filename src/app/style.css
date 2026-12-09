@@ -495,6 +495,33 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 /* three.js's VR button, held back until the first load is done (main.ts adds .loaded). */
 body:not( .loaded ) #VRButton { display: none !important; }
 
+/* In a headset's browser (main.ts adds .headset): nobody wearing a Quest 3 uses the page as a page,
+   so no menu, only ENTER VR, in the middle and large, once loaded (the user, 2026-12-09). The
+   credits stay, as their licenses ask. (!important: three.js sets the button's style inline.) */
+body.headset #panel,
+body.headset #menu-toggle,
+body.headset #scenario-chip { display: none !important; }
+body.headset #VRButton {
+	top: 50% !important;
+	left: 50% !important;
+	bottom: auto !important;
+	width: auto !important;
+	min-width: 360px;
+	padding: 32px 64px !important;
+	transform: translate(-50%, -50%);
+	font: bold 36px/1 system-ui, sans-serif !important;
+	letter-spacing: 0.08em;
+	color: #fff !important;
+	/* The town shows through a little (the user, 2026-12-09: "少し透過しているとおしゃれ"). */
+	background: rgb(22 28 36 / 0.55) !important;
+	backdrop-filter: blur(6px);
+	border: 2px solid #fff !important;
+	border-radius: 16px !important;
+	opacity: 1 !important;
+	box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);
+}
+body.headset #VRButton:hover { background: #1f6fb2 !important; }
+
 #attribution {
 	position: fixed;
 	right: 8px;

@@ -22,8 +22,11 @@ const DRAG_TURN = 0.005; // rad per px
 const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move and still walk there
 const MEASURE_INTERVAL = 0.2; // s between measuring the floor under the feet
 const GLIDE_TIME = 1.2; // s to come down from the view above, and to rise back
-const RISE_DISTANCE = 250; // m from the spot, on leaving
-const RISE_PITCH = 50 * Math.PI / 180; // looking down, on leaving
+// On leaving, over the spot, near: about 55 m up and back, looking down at it. From 250 m it was
+// as high as the first view, and seemed to go back over the crossing (the user, 2026-12-09:
+// "せっかく近づいたのにまた交差点の空中に戻された").
+const RISE_DISTANCE = 80; // m from the spot
+const RISE_PITCH = 45 * Math.PI / 180; // looking down
 
 const KEYS: Record<string, [ number, number ]> = {
 	KeyW: [ 0, 1 ], ArrowUp: [ 0, 1 ], KeyS: [ 0, - 1 ], ArrowDown: [ 0, - 1 ],
