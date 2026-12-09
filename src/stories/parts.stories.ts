@@ -38,7 +38,7 @@ export const FallAndClearance: Story = {
 
 export const ViewSwitch: Story = { name: '視点のスイッチ', args: { ...inMenu( '#view-presets' ) } };
 
-export const SantaGiveUp: Story = { name: '降参（サンタの場所へ）', args: { ...inMenu( '#santa-button' ) } };
+export const SantaGiveUp: Story = { name: 'サンタレーダー・降参', args: { ...inMenu( '#view-presets', '.santa-radar', '#santa-button' ) } };
 
 export const HowTo: Story = { name: '操作方法', args: { ...inMenu( '.howto' ) } };
 

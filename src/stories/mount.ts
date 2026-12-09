@@ -9,6 +9,7 @@ import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
 import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from '../app/loading-bar';
 import { createTouchStick } from '../experience/touch-stick';
+import { drawRadar, radarWords } from '../ui/santa-radar';
 import type { Scenario } from '../domain/snow/scenario-store';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 
@@ -29,7 +30,7 @@ export type ScreenArgs = {
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
 	headset: boolean, // opened in a headset's browser (the Quest's): ENTER VR, and VR's controls in the menu
-	santa: boolean, // Santa sat on a roof: 降参（サンタの場所へ） shows in the menu
+	santa: boolean, // Santa sat on a roof: サンタレーダー and 降参（サンタの場所へ） show in the menu
 };
 
 export const DEFAULT_ARGS: ScreenArgs = {
@@ -156,8 +157,17 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 
 	}
 
-	// ── Santa's give-up, once he sits (main.ts); here it goes nowhere
+	// ── Santa's radar and give-up, once he sits (main.ts): here he is ahead and to the right, 120 m
+	// across and 30 m up; the button goes nowhere
 	$( '#santa-part' ).hidden = ! a.santa;
+	const radarCanvas = $<HTMLCanvasElement>( '#santa-radar' );
+	const ratio = devicePixelRatio;
+	radarCanvas.width = radarCanvas.height = 80 * ratio;
+	const ctx = radarCanvas.getContext( '2d' )!;
+	ctx.scale( ratio, ratio );
+	const radar = { angle: 40 * Math.PI / 180, across: 120, distance: Math.hypot( 120, 30 ) };
+	drawRadar( ctx, 40, 40, 40, radar, { line: '#3a4654', text: '#e8edf2', background: '#161c24' } );
+	$( '#santa-distance' ).textContent = radarWords( radar );
 
 	// ── in a headset's browser, as main.ts does when VR can be entered
 	if ( a.headset ) {

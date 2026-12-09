@@ -26,6 +26,7 @@ import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type Clear
 import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
 import { createOrbitGlide } from '../experience/orbit-glide';
+import { drawRadar, radarFrom, radarWords } from '../ui/santa-radar';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
@@ -331,6 +332,34 @@ $( '#santa-button' ).addEventListener( 'click', () => {
 // iOS Safari shows :active (the pressed blue, style.css) only on what listens for touches.
 $( '#santa-button' ).addEventListener( 'touchstart', () => {}, { passive: true } );
 
+// サンタレーダー, above it: Santa from the camera, its top the way the view faces (the user,
+// 2026-12-09). Redrawn ten times a second while it shows.
+const radarCanvas = $<HTMLCanvasElement>( '#santa-radar' );
+const radarContext = radarCanvas.getContext( '2d' )!;
+const radarDistance = $( '#santa-distance' );
+let sinceRadar = Infinity;
+function updateRadar( dt: number ) {
+
+	sinceRadar += dt;
+	if ( sinceRadar < 0.1 || santaPart.hidden || renderer.xr.isPresenting ) return;
+	const at = santa.where();
+	if ( ! at ) return;
+	sinceRadar = 0;
+	const size = radarCanvas.clientWidth, ratio = devicePixelRatio;
+	if ( radarCanvas.width !== Math.round( size * ratio ) ) radarCanvas.width = radarCanvas.height = Math.round( size * ratio );
+	const radar = radarFrom( camera, at.middle );
+	const css = getComputedStyle( document.documentElement );
+	radarContext.setTransform( ratio, 0, 0, ratio, 0, 0 );
+	radarContext.clearRect( 0, 0, size, size );
+	drawRadar( radarContext, size / 2, size / 2, size / 2, radar, {
+		line: css.getPropertyValue( '--line' ).trim(),
+		text: css.getPropertyValue( '--text' ).trim(),
+		background: '#161c24', // the menu's, under its 0.9 (--panel-bg)
+	} );
+	radarDistance.textContent = radarWords( radar );
+
+}
+
 function renderViewUI() {
 
 	const heading = street.heading;
@@ -545,6 +574,7 @@ renderer.setAnimationLoop( () => {
 	if ( loadingBar.done ) seatSanta( dt );
 	santa.update();
 	if ( santa.seated && santaPart.hidden ) santaPart.hidden = false;
+	updateRadar( dt );
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
