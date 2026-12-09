@@ -8,6 +8,15 @@
 /* A part hidden by a story stays hidden whatever its own display is. */
 .story-screen [hidden] { display: none !important; }
 
+/* VR's hand card, over the street. */
+.story-vr-card {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+}
+.story-vr-card canvas { position: relative; }
+
 /* 見比べ: the frames side by side, wrapping, the page scrolling (the app's own page doesn't). */
 .story-compare {
 	position: fixed;

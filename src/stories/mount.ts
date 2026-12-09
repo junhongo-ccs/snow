@@ -10,6 +10,7 @@ import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from '../app/loading-bar';
 import { createTouchStick } from '../experience/touch-stick';
 import type { Scenario } from '../domain/snow/scenario-store';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
 
 // Puts the page's own screen (index.html, style.css) into a story, without the 3D view: a capture
 // of it lies behind instead. The buttons are made by the same code as the page's (src/ui), so what
@@ -27,6 +28,7 @@ export type ScreenArgs = {
 	progress: number, // %, while loading
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
+	headset: boolean, // opened in a headset's browser (the Quest's): ENTER VR, and VR's controls in the menu
 };
 
 export const DEFAULT_ARGS: ScreenArgs = {
@@ -39,6 +41,7 @@ export const DEFAULT_ARGS: ScreenArgs = {
 	progress: 40,
 	error: '',
 	stick: 'idle',
+	headset: false,
 };
 
 // Controls for the args, shared by the stories.
@@ -52,6 +55,7 @@ export const ARG_TYPES = {
 	progress: { name: '読み込み (%)', control: { type: 'range', min: 0, max: 99, step: 1 } },
 	error: { name: 'エラーの文', control: 'text' },
 	stick: { name: 'スティック', control: 'inline-radio', options: [ 'idle', 'pressed' ] },
+	headset: { name: 'Quest のブラウザ', control: 'boolean' },
 } as const;
 
 const page = new DOMParser().parseFromString( pageHtml, 'text/html' );
@@ -149,6 +153,14 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 
 	}
 
+	// ── in a headset's browser, as main.ts does when VR can be entered
+	if ( a.headset ) {
+
+		$( '#vr-hint' ).hidden = false;
+		root.append( enterVRButton() );
+
+	}
+
 	// ── one part only
 	if ( only ) {
 
@@ -164,6 +176,24 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 	if ( keep ) keepInMenu( $( '#panel' ), keep );
 
 	return root;
+
+}
+
+// three.js's own VR button (as xr-entry.ts makes it), in its ENTER VR state. It shows that only
+// where the browser says VR can be entered, so for the moment it is made, the browser is told to
+// say yes; the real one is back once the button has shown itself. Clicking it does nothing here.
+function enterVRButton() {
+
+	const yes = Promise.resolve( true );
+	Object.defineProperty( navigator, 'xr', { configurable: true, value: { isSessionSupported: () => yes } } );
+	const button = VRButton.createButton( {} as never ) as HTMLButtonElement;
+	yes.then( () => {
+
+		delete ( navigator as { xr?: unknown } ).xr; // the browser's own again
+		button.onclick = null;
+
+	} );
+	return button;
 
 }
 

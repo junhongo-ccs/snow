@@ -9,8 +9,10 @@ import type { Pose } from './xr-entry';
 //   left stick     walk the way the head faces (level)
 //   right stick    left / right: a 45° turn per push (spec F03: no smooth turning, which sickens);
 //                  up / down: rise and sink
-//   trigger held   4× speed
-//   Y button       back to where VR started
+//   left trigger   4× speed while held (the right one is kept for pointing, 2026-12-09)
+//
+// The face buttons are all the snow's (xr-snow-control.ts): Y, which took the user back to where
+// VR started, was pressed by mistake for a snow button beside X (the user, 2026-12-09).
 //
 // The feet stay on the floor M10 gives: the snow, or a roof. Standing on it, the user goes up and
 // down with it as the snow deepens or melts; risen into the air (right stick), the user stays
@@ -37,22 +39,11 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 	const forward = new THREE.Vector3();
 	const right = new THREE.Vector3();
 	const head = new THREE.Vector3();
-	const wasPressed: Record<string, boolean> = {};
 	let turnLatched = false;
 	let footing: Footing | null = null;
 	let sinceMeasure = Infinity;
 	let standing = true;
 	let settling = false; // stand on the next floor measured, however far it is
-
-	// True on the frame a button goes down.
-	function pressed( key: string, gp: Gamepad, index: number ) {
-
-		const now = !! gp.buttons[ index ]?.pressed;
-		const edge = now && ! wasPressed[ key ];
-		wasPressed[ key ] = now;
-		return edge;
-
-	}
 
 	function arrive( pose: Pose ) {
 
@@ -93,8 +84,8 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 			if ( src.handedness === 'left' ) {
 
 				move = [ dz( ax[ 0 ] ), dz( ax[ 1 ] ) ];
-				// xr-standard: buttons[5] is Y on the left controller.
-				if ( pressed( 'Y', gp, 5 ) ) arrive( startPose() );
+				// xr-standard: buttons[0] is the trigger.
+				if ( gp.buttons[ 0 ]?.pressed ) boost = true;
 
 			}
 
@@ -104,8 +95,6 @@ export function createXRLocomotion( { renderer, camera, rig, grounding, bounds, 
 				lift = - dz( ax[ 1 ] );
 
 			}
-
-			if ( gp.buttons[ 0 ]?.pressed ) boost = true;
 
 		}
 
