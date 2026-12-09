@@ -328,6 +328,8 @@ $( '#santa-button' ).addEventListener( 'click', () => {
 	if ( touchUI ) menu.setOpen( false );
 
 } );
+// iOS Safari shows :active (the pressed blue, style.css) only on what listens for touches.
+$( '#santa-button' ).addEventListener( 'touchstart', () => {}, { passive: true } );
 
 function renderViewUI() {
 

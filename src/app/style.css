@@ -16,6 +16,10 @@
 	/* The words of a link or an action (降参（サンタの場所へ））: the same blue, its icon staying white
 	   (the user, 2026-12-09). About 6:1 against the menu. */
 	--action: #479dff;
+	/* …while pressed: a faint blue under the row and lighter words, seen round a finger on a phone
+	   (the user's choice of proposals, 2026-12-09). About 10:1. */
+	--action-pressed: #9ccbff;
+	--action-pressed-bg: rgb(71 157 255 / 0.16);
 	--scrollbar: #8b8c8c; /* the menu's scrollbar, when it is too tall for the screen: a quiet gray */
 	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
 	   browser's zoom and the system's text size apply. Don't make sizes outside these. */
@@ -368,8 +372,15 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 .toggle-row[aria-checked="true"] .toggle { background: var(--on); }
 .toggle-row[aria-checked="true"] .toggle::after { transform: translateX(22px); }
 
-.action-row { color: var(--action); }
+/* Padded out past the menu's edge of words, so the pressed blue has room round them. */
+.action-row {
+	width: calc(100% + 16px);
+	margin: 0 -8px;
+	padding: 0 8px;
+	color: var(--action);
+}
 .action-row .icon { color: var(--text); }
+.action-row:active { color: var(--action-pressed); background: var(--action-pressed-bg); }
 
 .toggle-row:disabled {
 	opacity: 0.5;
