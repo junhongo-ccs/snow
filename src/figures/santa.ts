@@ -140,6 +140,16 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
-	return { sitDown, update, get seated() { return seat !== null; } };
+	// Where he is (his middle, on the snow now) and the way he faces, level; null until he sits.
+	function where() {
+
+		if ( ! seat ) return null;
+		const middle = santa.position.clone().setY( santa.position.y + HEIGHT / 2 );
+		const facing = new THREE.Vector3( Math.sin( santa.rotation.y ), 0, Math.cos( santa.rotation.y ) );
+		return { middle, facing };
+
+	}
+
+	return { sitDown, update, where, get seated() { return seat !== null; } };
 
 }

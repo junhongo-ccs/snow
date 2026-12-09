@@ -29,6 +29,7 @@ export type ScreenArgs = {
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
 	headset: boolean, // opened in a headset's browser (the Quest's): ENTER VR, and VR's controls in the menu
+	santa: boolean, // Santa sat on a roof: 降参（サンタの場所へ） shows in the menu
 };
 
 export const DEFAULT_ARGS: ScreenArgs = {
@@ -42,6 +43,7 @@ export const DEFAULT_ARGS: ScreenArgs = {
 	error: '',
 	stick: 'idle',
 	headset: false,
+	santa: true,
 };
 
 // Controls for the args, shared by the stories.
@@ -56,6 +58,7 @@ export const ARG_TYPES = {
 	error: { name: 'エラーの文', control: 'text' },
 	stick: { name: 'スティック', control: 'inline-radio', options: [ 'idle', 'pressed' ] },
 	headset: { name: 'Quest のブラウザ', control: 'boolean' },
+	santa: { name: 'サンタが座った', control: 'boolean' },
 } as const;
 
 const page = new DOMParser().parseFromString( pageHtml, 'text/html' );
@@ -152,6 +155,9 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 		zone.querySelector<HTMLElement>( '.stick-knob' )!.style.transform = 'translate(24px, -36px)';
 
 	}
+
+	// ── Santa's give-up, once he sits (main.ts); here it goes nowhere
+	$( '#santa-part' ).hidden = ! a.santa;
 
 	// ── in a headset's browser, as main.ts does when VR can be entered
 	if ( a.headset ) {

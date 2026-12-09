@@ -25,6 +25,7 @@ import { snowfallIntensity } from '../domain/snow/scenario-store';
 import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type ClearanceWalls } from '../domain/snow/clearance-mask';
 import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
+import { createOrbitGlide } from '../experience/orbit-glide';
 import './style.css';
 
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
@@ -299,7 +300,7 @@ const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
 	{ value: 'above', label: VIEW_LABELS.above }, { value: 'street', label: VIEW_LABELS.street },
 ], view => {
 
-	if ( view === street.heading ) return;
+	if ( view === street.heading || orbitGlide.gliding ) return;
 	if ( view === 'street' ) street.enter();
 	else street.leave();
 	renderViewUI();
@@ -307,6 +308,27 @@ const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
 	if ( touchUI ) menu.setOpen( false );
 
 } );
+// 降参（サンタの場所へ）: the view from above, glided to in front of Santa and a little above him,
+// looking at him. Shown once he sits (the loop), so the button also says he is out there: he is
+// small and hard to find, and it could seem he wasn't placed at all (the user, 2026-12-09).
+const SANTA_VIEW_DISTANCE = 22; // m; the orbit comes no nearer than 20 (controls.minDistance)
+const SANTA_VIEW_PITCH = 30 * Math.PI / 180; // looking down at him, over what is in front of him
+const orbitGlide = createOrbitGlide( { camera, controls } );
+const santaPart = $( '#santa-part' );
+$( '#santa-button' ).addEventListener( 'click', () => {
+
+	const at = santa.where();
+	if ( ! at ) return;
+	const position = at.middle.clone()
+		.addScaledVector( at.facing, SANTA_VIEW_DISTANCE * Math.cos( SANTA_VIEW_PITCH ) )
+		.setY( at.middle.y + SANTA_VIEW_DISTANCE * Math.sin( SANTA_VIEW_PITCH ) );
+	if ( street.active ) street.quit();
+	orbitGlide.to( position, at.middle );
+	renderViewUI();
+	if ( touchUI ) menu.setOpen( false );
+
+} );
+
 function renderViewUI() {
 
 	const heading = street.heading;
@@ -345,7 +367,7 @@ let lastView = '';
 function keepViewInURL( dt: number ) {
 
 	sinceViewURL += dt;
-	if ( sinceViewURL < 0.5 || street.gliding || renderer.xr.isPresenting ) return;
+	if ( sinceViewURL < 0.5 || street.gliding || orbitGlide.gliding || renderer.xr.isPresenting ) return;
 	sinceViewURL = 0;
 	const view = street.active
 		? [ 's', round( street.feet.x ), round( street.feet.z ), Math.round( street.facing.yaw ), Math.round( street.facing.pitch ) ].join( ',' )
@@ -479,6 +501,10 @@ renderer.setAnimationLoop( () => {
 		// Leaving ends when the rise does: the button then offers the street again.
 		if ( ! street.active ) renderViewUI();
 
+	} else if ( orbitGlide.gliding ) {
+
+		orbitGlide.update( dt );
+
 	} else {
 
 		controls.update();
@@ -516,6 +542,7 @@ renderer.setAnimationLoop( () => {
 	hachiko.update( dt );
 	if ( loadingBar.done ) seatSanta( dt );
 	santa.update();
+	if ( santa.seated && santaPart.hidden ) santaPart.hidden = false;
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).

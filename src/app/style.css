@@ -292,6 +292,7 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 
 .presets button:focus-visible,
 .toggle-row:focus-visible,
+.action-row:focus-visible,
 .snow-control input:focus-visible {
 	outline: 2px solid #1f6fb2;
 	outline-offset: 2px;
@@ -316,8 +317,10 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 .view-presets button[aria-pressed="true"] { font-weight: bold; }
 
 /* 雪を降らせる and 仮想除雪: the label on the left, the switch on the right; the whole row is the
-   button (toggle.ts). On: blue, the knob to the right. Off: gray, the knob to the left. */
-.toggle-row {
+   button (toggle.ts). On: blue, the knob to the right. Off: gray, the knob to the left.
+   降参（サンタの場所へ）: a row as they are, with no switch, as it is pressed once to go. */
+.toggle-row,
+.action-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -559,6 +562,7 @@ body.touch-ui .snow-control input[type="range"] { --thumb: 28px; height: 44px; m
 body.touch-ui .presets { gap: 8px; }
 body.touch-ui .presets button { min-height: 44px; }
 body.touch-ui .view-presets { gap: 0; }
-body.touch-ui .toggle-row { min-height: 48px; }
+body.touch-ui .toggle-row,
+body.touch-ui .action-row { min-height: 48px; }
 /* 出典 opens and closes under a finger: the row 44px. */
 body.touch-ui #menu-credits summary { padding: 12px 0; }

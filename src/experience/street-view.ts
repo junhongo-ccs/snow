@@ -114,6 +114,16 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 
 	}
 
+	// Off the street at once, the camera left where it is, for orbit-glide.ts to take it from there
+	// (to Santa, main.ts).
+	function quit() {
+
+		active = false;
+		glide = null;
+		walk = null;
+
+	}
+
 	// Stand at a given spot and facing at once (opening a link to a street view, spec F06).
 	function standAt( x: number, z: number, yawDeg: number, pitchDeg: number ) {
 
@@ -264,6 +274,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 	return {
 		enter,
 		leave,
+		quit,
 		standAt,
 		update,
 		// Take input or not (not while the first tiles load).
