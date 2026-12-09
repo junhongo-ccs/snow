@@ -13,6 +13,9 @@
 	/* The slider's filled side and thumb, and the loading bar: a brighter blue, for what moves along
 	   (the user, 2026-12-08). */
 	--progress: #479dff;
+	/* The words of a link or an action (降参（サンタの場所へ））: the same blue, its icon staying white
+	   (the user, 2026-12-09). About 6:1 against the menu. */
+	--action: #479dff;
 	--scrollbar: #8b8c8c; /* the menu's scrollbar, when it is too tall for the screen: a quiet gray */
 	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
 	   browser's zoom and the system's text size apply. Don't make sizes outside these. */
@@ -364,6 +367,9 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 
 .toggle-row[aria-checked="true"] .toggle { background: var(--on); }
 .toggle-row[aria-checked="true"] .toggle::after { transform: translateX(22px); }
+
+.action-row { color: var(--action); }
+.action-row .icon { color: var(--text); }
 
 .toggle-row:disabled {
 	opacity: 0.5;
