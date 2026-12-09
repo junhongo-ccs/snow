@@ -40,21 +40,28 @@ git config user.email "$(git log -1 --format=%ae)"   # 最新のコミットの�
 
 ## 3. Quest 3 から開く
 
-```bash
-npm run dev:https    # LAN に公開し、自己署名の HTTPS で開く（WebXR は HTTPS が要る）
-```
+2026-12-09 に、この手順で Mac の開発サーバーを Quest 3 で開き、ENTER VR まで確かめました。Claude Code に「Quest をつなぎたい」と言えば、1〜2 までを済ませて URL を教えてくれます（`.claude/skills/connect-quest`）。
 
-1. ターミナルに出る `Network: https://192.168.x.x:5173/` が、Quest から開く URL です（`ipconfig getifaddr en0` でも Mac の IP アドレスがわかる）。
-2. 初めて起動したとき、macOS が「受信接続を許可しますか」と聞いてきたら、許可します。
-3. Quest のブラウザでその URL を開きます。証明書の警告が出たら、詳細から先に進みます。
-4. 開けたら**ブックマーク**します。Quest で URL を打つのは面倒なので、打つのは最初の一度だけにします。Mac の IP アドレスが変わったら、ブックマークを作り直します。
+1. Mac で開発サーバーを起動します。
+
+   ```bash
+   npm run dev:https    # LAN に公開し、自己署名の HTTPS で開く（WebXR は HTTPS が要る）
+   ```
+
+2. Quest から開く URL は、ターミナルに出る `Network: https://192.168.x.x:5173/` です（`ipconfig getifaddr en0` でも Mac の IP アドレスがわかる）。**`https://` と末尾の `:5173` まで**打ちます。どちらかが欠けると開けません。
+3. Quest のブラウザでその URL を開きます。`ERR_CERT_AUTHORITY_INVALID`（「この接続ではプライバシーが保護されません」）が出れば、**Mac までつながっています**。開発サーバーがその場で作った証明書なので、この警告は毎回出ます。「詳細設定」を押し、「192.168.x.x にアクセスする（安全ではありません）」を押します。
+4. 渋谷が出たら**ブックマーク**します。Quest で URL を打つのは最初の一度だけにします。Mac の IP アドレスが変わったら、ブックマークを作り直します。
+5. ENTER VR で交差点に立ちます。Mac でコードを保存すると、Quest のページも読み込み直します。
+
+開いているあいだ、Quest の計測値が数秒ごとに `[metrics] …` としてターミナルに出ます。止めるときは、そのターミナルで `Ctrl + C` です。
 
 つながらないとき：
 
-- Mac と Quest が**同じ Wi-Fi**にいるか確かめる。会社や公共の Wi-Fi は、端末どうしの通信を止めていることがある。その場合は自宅の Wi-Fi か、スマホのテザリングにする。
-- macOS の「システム設定 › ネットワーク › ファイアウォール」で、node への受信を止めていないか確かめる。
-
-開いているあいだ、Quest の計測値が数秒ごとに `[metrics] …` としてターミナルに出ます。
+- まず Mac の中から開けるかを見る：`curl -sk -o /dev/null -w '%{http_code}\n' https://$(ipconfig getifaddr en0):5173/` が `200` なら、開発サーバーは動いている。
+- Mac と Quest が**同じ Wi-Fi**にいるか確かめる。ゲスト用の Wi-Fi や、会社・公共の Wi-Fi は、端末どうしの通信を止めていることがある。その場合は自宅の Wi-Fi か、スマホのテザリングにする。
+- macOS のファイアウォールが node への受信を止めていないか確かめる（「システム設定 › ネットワーク › ファイアウォール」、または `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate`）。この Mac では切ってあった。
+- ウイルスバスター for Mac が入っていて、ネットワークの拡張機能が動いている。今回はつながったので止めていなかったが、Wi-Fi もファイアウォールも問題ないのにつながらないときは、ここを疑う。
+- 切り分けに Android スマホの Chrome で開くと、`ERR_LOCAL_NETWORK_PERMISSION_MISSING` が出ることがある。これは**スマホの Chrome に LAN の機器へつなぐ許可がない**という意味で、Mac や Wi-Fi のせいではない。スマホで試すなら Chrome の権限を許可する。試さずに Quest で開いてよい。
 
 ## 4. Quest のブラウザのコンソールを見る
 
