@@ -62,6 +62,11 @@ export const LoadingDone: Story = {
 	args: { menuOpen: false, loading: 'done', only: [ '#loading' ] },
 };
 
+export const LoadingMissing: Story = {
+	name: '読み込みの棒（一部を読み込めなかった）',
+	args: { menuOpen: false, loading: 'missing', only: [ '#loading' ] },
+};
+
 // The stick shows only with the phone's UI, so these use it whatever the toolbar says.
 const renderTouch: Story[ 'render' ] = ( { only, keep, ...args } ) => mountScreen( args, 'touch', { only, keep } );
 

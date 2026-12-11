@@ -25,7 +25,8 @@ export type ScreenArgs = {
 	depth: number, // cm
 	snowing: boolean,
 	clearance: boolean,
-	loading: 'none' | 'progress' | 'done', // the first load's bar: gone, part way, or just done
+	loading: 'none' | 'progress' | 'done' | 'missing', // the first load's bar: gone, part way, just done, or
+	// done with some buildings never loaded
 	progress: number, // %, while loading
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
@@ -54,7 +55,7 @@ export const ARG_TYPES = {
 	depth: { name: '積雪の高さ (cm)', control: { type: 'range', min: 0, max: 300, step: 10 } },
 	snowing: { name: '雪を降らせる', control: 'boolean' },
 	clearance: { name: '仮想除雪', control: 'boolean' },
-	loading: { name: '読み込みの棒', control: 'inline-radio', options: [ 'none', 'progress', 'done' ] },
+	loading: { name: '読み込みの棒', control: 'inline-radio', options: [ 'none', 'progress', 'done', 'missing' ] },
 	progress: { name: '読み込み (%)', control: { type: 'range', min: 0, max: 99, step: 1 } },
 	error: { name: 'エラーの文', control: 'text' },
 	stick: { name: 'スティック', control: 'inline-radio', options: [ 'idle', 'pressed' ] },
@@ -136,7 +137,7 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 
 		const bar = createLoadingBar( loading, () => {} );
 		if ( a.loading === 'progress' ) bar.update( 0, a.progress / 100, false );
-		else bar.update( 1, 1, true );
+		else bar.update( 1, 1, true, a.loading === 'missing' ? [ '建物' ] : [] );
 
 	}
 

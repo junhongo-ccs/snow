@@ -524,7 +524,7 @@ function updateStatus( dt: number ) {
 	if ( sinceStatus < 0.25 ) return;
 	sinceStatus = 0;
 	const s = city.status();
-	loadingBar.update( 0.25, s.progress, s.settled );
+	loadingBar.update( 0.25, s.progress, s.settled, s.missing );
 	const errorBox = $( '#status-errors' );
 	errorBox.hidden = s.errors.length === 0;
 	errorBox.textContent = s.errors.join( '\n' );

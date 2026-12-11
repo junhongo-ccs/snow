@@ -16,12 +16,22 @@ export type View = { camera: THREE.Camera, width: number, height: number };
 export type CacheBudget = 'desktop' | 'headset' | 'phone';
 export type LoadStatus = {
 	progress: number, // 0..1 over every tileset
-	settled: boolean, // nothing waiting, downloading or parsing
+	settled: boolean, // nothing waiting, downloading or parsing, and no failed tile left to retry
 	failed: number, // tiles that failed to load
 	refused: number, // tiles refused for want of memory (the cache is full)
+	missing: string[], // what has holes for good (failed past the retries, or refused): 建物, 地形…
 	memoryMB: number, // in the shared tile cache
 	errors: string[], // whole tilesets that failed, for the screen
 };
+
+// A tile that fails to load (a timeout, the server's error) counts as done for the library: its
+// coarser parent stops drawing for it, and it is never asked for again, so that spot stays empty.
+// "読み込み完了" showed over buildings missing here and there on a PC (the user, 2026-12-11).
+// Ask for the failed tiles again, a few times, some seconds apart.
+const RETRY_AFTER = 5000; // ms after a failure is seen
+const RETRIES = 3; // in a row, before leaving the holes
+// The library's loading states (its constants.js; not in its type declarations).
+const FAILED = - 1, UNLOADED = 0;
 
 // All tilesets share the library's LRU cache. A full cache refuses new tiles, which then stay
 // missing (on the Quest, "loading" never ends), so keep it as large as the device allows.
@@ -124,6 +134,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// wrong way, looked stuck on (2026-12-07).)
 
 	const all = [ terrain, buildings, bridges ];
+	const names = new Map<TilesRenderer, string>( [ [ terrain, '地形' ], [ buildings, '建物' ], [ bridges, '橋梁' ] ] );
 	for ( const t of all ) coords.world.add( t.group );
 
 	function setCacheBudget( budget: CacheBudget ) {
@@ -143,6 +154,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// start point ahead of entering. Each view's resolution sets how fine the tiles load.
 	function update( views: View[] ) {
 
+		retryFailed( performance.now() );
 		for ( const t of all ) {
 
 			if ( t.cameras.length !== views.length || ! views.every( v => t.hasCamera( v.camera ) ) ) {
@@ -159,23 +171,108 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
+	// The failed tiles asked for again (resetFailedTiles), RETRY_AFTER after they are seen, up to
+	// RETRIES times in a row. The count starts over once all is in without a failure, or when more
+	// tiles fail after it gave up (the view moved on to new ones).
+	let retries = 0;
+	let failingSince: number | null = null;
+	let failedAtGiveUp: number | null = null; // the failed count once the last retry had come back
+	const failedNow = () => all.reduce( ( n, t ) => n + statsOf( t ).failed, 0 );
+	const idle = () => all.every( t => loadingOf( t ) === 0 );
+	const givenUp = () => retries >= RETRIES && failedNow() > 0;
+
+	function retryFailed( now: number ) {
+
+		const failed = failedNow();
+		if ( failed === 0 ) {
+
+			failingSince = null;
+			if ( idle() ) {
+
+				retries = 0;
+				failedAtGiveUp = null;
+
+			}
+
+			return;
+
+		}
+
+		if ( retries >= RETRIES ) {
+
+			// The last retry's tiles fail one by one as they come back: count them all first.
+			if ( failedAtGiveUp === null ) {
+
+				if ( idle() ) failedAtGiveUp = failed;
+				return;
+
+			}
+
+			if ( failed <= failedAtGiveUp ) return;
+			retries = 0;
+			failedAtGiveUp = null;
+
+		}
+
+		failingSince ??= now;
+		if ( now - failingSince < RETRY_AFTER ) return;
+		failingSince = null;
+		retries ++;
+		for ( const t of all ) if ( statsOf( t ).failed > 0 ) resetFailed( t );
+
+	}
+
+	// The library's resetFailedTiles does not do in 0.5.4 (2026-12-11), on two counts:
+	// - it walks into children not yet prepared, which have no `internal`, and throws (in the frame
+	//   loop here);
+	// - it only marks a failed tile unloaded, and the tile stays in the cache, so asking for it
+	//   again is turned away (LRUCache.add: already in) without a word: the tile is never loaded,
+	//   and its parent no longer stands in for it either. "読み込み完了" showed over an empty town.
+	// So each failed tile is taken out of the cache, which also marks it unloaded. A root that
+	// failed is left alone: its message is on the screen.
+	function resetFailed( tiles: TilesRenderer ) {
+
+		type Tile = { internal?: { loadingState: number } };
+		const walk = tiles as unknown as { traverse( before: ( tile: Tile ) => boolean, after: null, prepare: boolean ): void };
+		const failed: Tile[] = [];
+		walk.traverse( tile => {
+
+			if ( tile.internal && tile.internal.loadingState === FAILED ) failed.push( tile );
+			return false;
+
+		}, null, false );
+		for ( const tile of failed ) {
+
+			if ( ! tiles.lruCache.remove( tile ) ) tile.internal!.loadingState = UNLOADED;
+
+		}
+
+		const stats = statsOf( tiles );
+		stats.failed = Math.max( 0, stats.failed - failed.length );
+
+	}
+
 	function status(): LoadStatus {
 
 		const stats = all.map( statsOf );
+		const gaveUp = givenUp();
 		return {
 			// Tiles loaded against tiles loaded or on their way, over every tileset. The renderer's own
 			// loadProgress counts only what has been asked for so far, and read near 1 within seconds
-			// of opening, when only the first, coarse tiles were in (2026-12-07).
+			// of opening, when only the first, coarse tiles were in (2026-12-07). Refused tiles, and
+			// failed ones still to be retried, count as on their way: left out, the share jumped to 1
+			// with them missing.
 			progress: ( () => {
 
 				const loaded = stats.reduce( ( n, s ) => n + s.loaded, 0 );
-				const coming = stats.reduce( ( n, s ) => n + s.queued + s.downloading + s.parsing, 0 );
+				const coming = stats.reduce( ( n, s ) => n + s.queued + s.downloading + s.parsing + s.refused + ( gaveUp ? 0 : s.failed ), 0 );
 				return loaded + coming === 0 ? 0 : loaded / ( loaded + coming );
 
 			} )(),
-			settled: stats.every( s => s.queued + s.downloading + s.parsing === 0 ) && all.every( t => t.root !== null || errors.length > 0 ),
+			settled: idle() && all.every( t => t.root !== null || errors.length > 0 ) && ( failedNow() === 0 || gaveUp ),
 			failed: stats.reduce( ( n, s ) => n + s.failed, 0 ),
 			refused: stats.reduce( ( n, s ) => n + s.refused, 0 ),
+			missing: all.filter( t => statsOf( t ).refused > 0 || ( gaveUp && statsOf( t ).failed > 0 ) ).map( t => names.get( t )! ),
 			// One cache for all tilesets, so any of them reports the whole.
 			memoryMB: Math.round( ( terrain.lruCache as unknown as { cachedBytes: number } ).cachedBytes / 1e6 ),
 			errors,
@@ -259,5 +356,13 @@ export type CityData = ReturnType<typeof createCityData>;
 function statsOf( tiles: TilesRenderer ) {
 
 	return ( tiles as unknown as { stats: Record<'loaded' | 'queued' | 'downloading' | 'parsing' | 'failed' | 'refused', number> } ).stats;
+
+}
+
+// Tiles waiting, downloading or parsing.
+function loadingOf( tiles: TilesRenderer ) {
+
+	const s = statsOf( tiles );
+	return s.queued + s.downloading + s.parsing;
 
 }
