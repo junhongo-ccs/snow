@@ -26,6 +26,8 @@ export default defineMain( {
 	framework: '@storybook/html-vite',
 	stories: [ '../src/stories/**/*.stories.ts' ],
 	core: { disableTelemetry: true }, // nothing about this project sent to Storybook
+	// The page's snowman in the tab, in place of Storybook's own (a favicon.svg here is taken up).
+	staticDirs: [ { from: '../public/favicon.svg', to: '/favicon.svg' } ],
 	viteFinal: async config => ( {
 		...config,
 		// Relative paths, so the build works under /snow/storybook/ (the project's own base is the page's).
