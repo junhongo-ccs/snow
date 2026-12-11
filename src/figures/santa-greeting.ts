@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { SANTA_HEIGHT } from './santa';
 
 // "メリークリスマス" over Santa's head when he is pressed (the user, 2026-12-11): a click or tap
 // on a PC or a phone, the right hand's ray and trigger in VR (xr-hand-panel.ts).
@@ -21,20 +20,24 @@ const SHOWN = 4; // s
 const FADE = 0.5; // s, at the end of SHOWN
 const SIZE = 0.05; // the bubble's height over its distance: the same size on screen, near or far
 // (about 38 px on an 800 px tall view, 50 px in the headset)
-const GAP = 0.1; // m between his hat and the bubble's tail
+const GAP = 0.15; // between his hat and the bubble's tail, of the bubble's height: the same on
+// screen near or far (a gap in meters showed wide close up, the bubble being small there)
 const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move (as street-view.ts)
 
 const TEXT = 'メリークリスマス';
 const INK = '#1d2633';
 
-// The bubble on a canvas: white, a dark edge and words, its tail at the bottom middle.
-function bubbleCanvas() {
+const W = 640, BODY = 150, TAIL = 44; // px of the bubble's canvas
 
-	const canvas = document.createElement( 'canvas' );
-	const w = 640, body = 150, tail = 44, edge = 6;
-	canvas.width = w;
-	canvas.height = body + tail;
+// The bubble on its canvas: white, a dark edge and words, its tail at the bottom middle.
+//
+// Drawn again each time he is greeted: Chrome may throw a canvas's pixels away while the tab is
+// in the background, and the bubble then showed as nothing (seen while testing, 2026-12-11).
+function paintBubble( canvas: HTMLCanvasElement ) {
+
+	const w = W, body = BODY, tail = TAIL, edge = 6;
 	const ctx = canvas.getContext( '2d' )!;
+	ctx.clearRect( 0, 0, canvas.width, canvas.height );
 	const x0 = edge / 2, y0 = edge / 2, x1 = w - edge / 2, y1 = body - edge / 2, r = 48;
 	ctx.beginPath();
 	ctx.moveTo( x0 + r, y0 );
@@ -57,16 +60,19 @@ function bubbleCanvas() {
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 	ctx.fillText( TEXT, w / 2, body / 2 + 2, w - 60 );
-	return canvas;
 
 }
 
 export function createSantaGreeting( { scene, where }: {
 	scene: THREE.Scene,
-	where: () => { middle: THREE.Vector3 } | null, // Santa's middle, null until he sits (santa.ts)
+	where: () => { middle: THREE.Vector3, top: THREE.Vector3 } | null, // his middle and the top of
+	// his head, null until he sits (santa.ts)
 } ) {
 
-	const canvas = bubbleCanvas();
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = W;
+	canvas.height = BODY + TAIL;
+	paintBubble( canvas );
 	const texture = new THREE.CanvasTexture( canvas );
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.anisotropy = 4;
@@ -96,6 +102,8 @@ export function createSantaGreeting( { scene, where }: {
 	function greet() {
 
 		shownFor = 0;
+		paintBubble( canvas );
+		texture.needsUpdate = true;
 
 	}
 
@@ -106,8 +114,8 @@ export function createSantaGreeting( { scene, where }: {
 		const at = where();
 		bubble.visible = at !== null && shownFor < SHOWN;
 		if ( ! at || ! bubble.visible ) return;
-		bubble.position.copy( at.middle ).setY( at.middle.y + SANTA_HEIGHT / 2 + GAP );
-		const height = eye.distanceTo( bubble.position ) * SIZE;
+		const height = eye.distanceTo( at.top ) * SIZE;
+		bubble.position.copy( at.top ).setY( at.top.y + height * GAP );
 		bubble.scale.set( height * aspect, height, 1 );
 		bubble.lookAt( eye );
 		material.opacity = Math.min( 1, ( SHOWN - shownFor ) / FADE );
