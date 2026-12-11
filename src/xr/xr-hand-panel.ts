@@ -9,6 +9,9 @@ import type { Radar } from '../ui/santa-radar';
 //
 // Pressing is a click: the trigger pulled on an item and let go on the same one. The item under
 // the ray lights, and the controller ticks on coming onto one, as VR has no cursor to see.
+//
+// Off the panel, the same ray and trigger press a figure in the scene (Santa, santa-greeting.ts):
+// it lights while pointed at, the controller ticks, and the ray reaches out to it.
 
 const DEG = Math.PI / 180;
 // The face's 14px label is 40 canvas px (hand-panel-face.ts), 1.2° of view at about 0.4 m.
@@ -18,7 +21,7 @@ const REDRAW_EVERY = 0.1; // s, as the radar moves with the head (pressing redra
 
 export type PanelReading = { cm: number, targetCm: number, santa: boolean, radar: Radar | null };
 
-export function createXRHandPanel( { renderer, rig, content, read, onPreset, onView, onSanta }: {
+export function createXRHandPanel( { renderer, rig, content, read, onPreset, onView, onSanta, figure }: {
 	renderer: THREE.WebGLRenderer,
 	rig: THREE.Group,
 	content: PanelContent,
@@ -26,6 +29,11 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 	onPreset: ( cm: number ) => void,
 	onView: ( view: PanelView ) => void,
 	onSanta: () => void,
+	figure?: {
+		hit: ( ray: THREE.Ray ) => number | null, // how far along the ray it is met, or null
+		onPoint: ( on: boolean ) => void, // pointed at, or no longer
+		onPress: () => void,
+	},
 } ) {
 
 	// The face, drawn on a canvas of its tallest; the mesh shows only the part in use, from the top.
@@ -99,6 +107,8 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 	let open: PanelState[ 'open' ] = null;
 	let hover: PanelItem | null = null;
 	let held: PanelItem | null = null; // what the trigger was pulled on
+	let pointing = false; // the ray on the figure
+	let heldOnFigure = false; // the trigger pulled on the figure
 	let triggerWasDown = false;
 	let hits: PanelHit[] = [];
 	let height = 0; // CSS px of the face in use
@@ -110,6 +120,13 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 		view = 'street';
 		open = null;
 		held = null;
+
+	} );
+	renderer.xr.addEventListener( 'sessionend', () => {
+
+		if ( pointing ) figure?.onPoint( false );
+		pointing = false;
+		heldOnFigure = false;
 
 	} );
 
@@ -178,30 +195,59 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 		let right: XRInputSource | undefined;
 		for ( const src of session.inputSources ) if ( src.handedness === 'right' ) right = src;
 
-		// What the ray points at.
+		// What the ray points at: the panel first, then the figure.
 		let now: PanelItem | null = null;
-		if ( pointer && holder.visible ) {
+		let onFigure = false;
+		if ( pointer ) {
 
 			rig.updateMatrixWorld( true );
 			raycaster.setFromXRController( pointer );
-			found.length = 0;
-			panel.raycast( raycaster, found );
-			const hit = found[ 0 ];
-			if ( hit?.uv ) {
+			let length = RAY_LENGTH;
+			if ( holder.visible ) {
 
-				now = itemAt( hits, hit.uv.x * PANEL_WIDTH, ( 1 - hit.uv.y ) * height );
-				ray.scale.z = hit.distance;
+				found.length = 0;
+				panel.raycast( raycaster, found );
+				const hit = found[ 0 ];
+				if ( hit?.uv ) {
 
-			} else ray.scale.z = RAY_LENGTH;
+					now = itemAt( hits, hit.uv.x * PANEL_WIDTH, ( 1 - hit.uv.y ) * height );
+					length = hit.distance;
+
+				}
+
+			}
+
+			const at = now === null && figure ? figure.hit( raycaster.ray ) : null;
+			if ( at !== null ) {
+
+				onFigure = true;
+				length = at;
+
+			}
+
+			ray.scale.z = length;
 
 		}
 
 		if ( now !== hover && now ) tick( right, 0.2, 10 );
 		hover = now;
+		if ( onFigure !== pointing ) {
+
+			if ( onFigure ) tick( right, 0.2, 10 );
+			figure?.onPoint( onFigure );
+			pointing = onFigure;
+
+		}
 
 		// The right trigger: pulled on an item, let go on the same one.
 		const down = !! right?.gamepad?.buttons[ 0 ]?.pressed;
-		if ( down && ! triggerWasDown ) held = hover;
+		if ( down && ! triggerWasDown ) {
+
+			held = hover;
+			heldOnFigure = pointing;
+
+		}
+
 		if ( ! down && triggerWasDown ) {
 
 			if ( held && held === hover ) {
@@ -209,9 +255,15 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 				press( held );
 				tick( right, 0.6, 30 );
 
+			} else if ( heldOnFigure && pointing ) {
+
+				figure?.onPress();
+				tick( right, 0.6, 30 );
+
 			}
 
 			held = null;
+			heldOnFigure = false;
 
 		}
 

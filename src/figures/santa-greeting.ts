@@ -1,0 +1,187 @@
+import * as THREE from 'three';
+import { SANTA_HEIGHT } from './santa';
+
+// "メリークリスマス" over Santa's head when he is pressed (the user, 2026-12-11): a click or tap
+// on a PC or a phone, the right hand's ray and trigger in VR (xr-hand-panel.ts).
+//
+// Only from within REACH. Pressing a dot of a pixel or two far away is not finding him (the user:
+// "1ｐｘのものを押されても見つけたことにはならない"); from 30 m he stands about 38 px tall on a PC.
+// 降参 lands 22 m from him (main.ts), so it is greeted too (the user's call).
+//
+// A speech bubble standing over him, turned to the eye: the same thing on a page and in VR, tied
+// to where he was found. After naisui-3d's billboard.ts. It goes after SHOWN seconds; no button to
+// close it, as it hides little of the view.
+//
+// Showing that he can be pressed: on a PC the cursor turns to a hand over him, in VR he glows and
+// the controller ticks. A phone has no cursor and nothing to hover with: nothing there.
+
+const REACH = 30; // m from the eye to his middle, height included (as the radar measures)
+const HIT_RADIUS = 1; // m around his middle: he is 1.5 m tall and about 1.2 m wide
+const SHOWN = 4; // s
+const FADE = 0.5; // s, at the end of SHOWN
+const SIZE = 0.05; // the bubble's height over its distance: the same size on screen, near or far
+// (about 38 px on an 800 px tall view, 50 px in the headset)
+const GAP = 0.1; // m between his hat and the bubble's tail
+const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move (as street-view.ts)
+
+const TEXT = 'メリークリスマス';
+const INK = '#1d2633';
+
+// The bubble on a canvas: white, a dark edge and words, its tail at the bottom middle.
+function bubbleCanvas() {
+
+	const canvas = document.createElement( 'canvas' );
+	const w = 640, body = 150, tail = 44, edge = 6;
+	canvas.width = w;
+	canvas.height = body + tail;
+	const ctx = canvas.getContext( '2d' )!;
+	const x0 = edge / 2, y0 = edge / 2, x1 = w - edge / 2, y1 = body - edge / 2, r = 48;
+	ctx.beginPath();
+	ctx.moveTo( x0 + r, y0 );
+	ctx.arcTo( x1, y0, x1, y1, r );
+	ctx.arcTo( x1, y1, x0, y1, r );
+	ctx.lineTo( w / 2 + 26, y1 );
+	ctx.lineTo( w / 2, body + tail - edge );
+	ctx.lineTo( w / 2 - 26, y1 );
+	ctx.arcTo( x0, y1, x0, y0, r );
+	ctx.arcTo( x0, y0, x1, y0, r );
+	ctx.closePath();
+	ctx.fillStyle = '#fff';
+	ctx.fill();
+	ctx.lineWidth = edge;
+	ctx.lineJoin = 'round';
+	ctx.strokeStyle = INK;
+	ctx.stroke();
+	ctx.fillStyle = INK;
+	ctx.font = 'bold 64px system-ui, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.fillText( TEXT, w / 2, body / 2 + 2, w - 60 );
+	return canvas;
+
+}
+
+export function createSantaGreeting( { scene, where }: {
+	scene: THREE.Scene,
+	where: () => { middle: THREE.Vector3 } | null, // Santa's middle, null until he sits (santa.ts)
+} ) {
+
+	const canvas = bubbleCanvas();
+	const texture = new THREE.CanvasTexture( canvas );
+	texture.colorSpace = THREE.SRGBColorSpace;
+	texture.anisotropy = 4;
+	const aspect = canvas.width / canvas.height;
+	const material = new THREE.MeshBasicMaterial( { map: texture, transparent: true, depthTest: false, fog: false } );
+	// Its origin at the tail's tip, so it turns about the point over his hat.
+	const bubble = new THREE.Mesh( new THREE.PlaneGeometry( 1, 1 ).translate( 0, 0.5, 0 ), material );
+	bubble.renderOrder = 50; // over the scene, a wall or snow never hides it; under VR's hand panel
+	bubble.visible = false;
+	scene.add( bubble );
+
+	let shownFor = Infinity;
+	const sphere = new THREE.Sphere( new THREE.Vector3(), HIT_RADIUS );
+	const meet = new THREE.Vector3();
+
+	// How far along the ray it meets him, or null: he hasn't sat, is out of reach, or is missed.
+	// Buildings in between aren't asked about: within 30 m of a roof's edge, he is seldom hidden.
+	function hit( ray: THREE.Ray, eye: THREE.Vector3 ): number | null {
+
+		const at = where();
+		if ( ! at || eye.distanceTo( at.middle ) > REACH ) return null;
+		sphere.center.copy( at.middle );
+		return ray.intersectSphere( sphere, meet ) ? ray.origin.distanceTo( meet ) : null;
+
+	}
+
+	function greet() {
+
+		shownFor = 0;
+
+	}
+
+	// Call once a frame, with the eye (the camera's, the headset's in VR).
+	function update( dt: number, eye: THREE.Vector3 ) {
+
+		shownFor += dt;
+		const at = where();
+		bubble.visible = at !== null && shownFor < SHOWN;
+		if ( ! at || ! bubble.visible ) return;
+		bubble.position.copy( at.middle ).setY( at.middle.y + SANTA_HEIGHT / 2 + GAP );
+		const height = eye.distanceTo( bubble.position ) * SIZE;
+		bubble.scale.set( height * aspect, height, 1 );
+		bubble.lookAt( eye );
+		material.opacity = Math.min( 1, ( SHOWN - shownFor ) / FADE );
+
+	}
+
+	// On a page (PC, phone): a click or tap on him greets; on a PC the cursor turns to a hand over
+	// him. `enabled` false (in VR) leaves the canvas alone.
+	function watchPointer( { canvas: element, camera, enabled }: {
+		canvas: HTMLElement,
+		camera: THREE.Camera,
+		enabled: () => boolean,
+	} ) {
+
+		const raycaster = new THREE.Raycaster();
+		const ndc = new THREE.Vector2();
+		const eye = new THREE.Vector3();
+
+		function hitsAt( clientX: number, clientY: number ) {
+
+			const rect = element.getBoundingClientRect();
+			ndc.set( ( clientX - rect.left ) / rect.width * 2 - 1, - ( clientY - rect.top ) / rect.height * 2 + 1 );
+			raycaster.setFromCamera( ndc, camera );
+			return hit( raycaster.ray, camera.getWorldPosition( eye ) ) !== null;
+
+		}
+
+		// Whether a pointer event lands on him (street-view.ts asks, so as not to walk there too).
+		const hits = ( e: PointerEvent ) => enabled() && hitsAt( e.clientX, e.clientY );
+
+		let press: { id: number, x: number, y: number, moved: number } | null = null;
+		let mouse: { x: number, y: number } | null = null; // where the mouse is, over the canvas
+		element.addEventListener( 'pointerdown', e => {
+
+			if ( ! press ) press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+
+		} );
+		element.addEventListener( 'pointermove', e => {
+
+			if ( e.pointerType === 'mouse' ) mouse = { x: e.clientX, y: e.clientY };
+			if ( e.pointerId !== press?.id ) return;
+			press.moved += Math.abs( e.clientX - press.x ) + Math.abs( e.clientY - press.y );
+			press.x = e.clientX;
+			press.y = e.clientY;
+
+		} );
+		element.addEventListener( 'pointerup', e => {
+
+			if ( e.pointerId !== press?.id ) return;
+			const click = press.moved < ( e.pointerType === 'mouse' ? TAP_SLOP.mouse : TAP_SLOP.touch );
+			press = null;
+			if ( click && hits( e ) ) greet();
+
+		} );
+		element.addEventListener( 'pointercancel', () => ( press = null ) );
+		element.addEventListener( 'pointerleave', () => ( mouse = null ) );
+
+		// Each frame: the hand cursor follows the view moving under a still mouse too (keys, glides).
+		let pointing = false;
+		function update() {
+
+			const now = mouse !== null && press === null && enabled() && hitsAt( mouse.x, mouse.y );
+			if ( now === pointing ) return;
+			pointing = now;
+			element.style.cursor = now ? 'pointer' : '';
+
+		}
+
+		return { hits, update };
+
+	}
+
+	return { hit, greet, update, watchPointer };
+
+}
+
+export type SantaGreeting = ReturnType<typeof createSantaGreeting>;

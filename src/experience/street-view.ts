@@ -35,7 +35,7 @@ const KEYS: Record<string, [ number, number ]> = {
 
 type Glide = { fromPosition: THREE.Vector3, fromQuaternion: THREE.Quaternion, toPosition: THREE.Vector3, toQuaternion: THREE.Quaternion, t: number, done?: () => void };
 
-export function createStreetView( { camera, controls, canvas, grounding, bounds, groundAtRay, stick }: {
+export function createStreetView( { camera, controls, canvas, grounding, bounds, groundAtRay, stick, ignoreClick }: {
 	camera: THREE.PerspectiveCamera,
 	controls: OrbitControls,
 	canvas: HTMLElement,
@@ -43,6 +43,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 	bounds: THREE.Box3,
 	groundAtRay: ( ray: THREE.Raycaster ) => THREE.Vector3 | null, // where a click lands
 	stick?: Stick, // a phone's stick, read each frame
+	ignoreClick?: ( e: PointerEvent ) => boolean, // a click taken by something else (Santa): no walk
 } ) {
 
 	let active = false;
@@ -253,7 +254,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 		if ( e.pointerId !== drag?.id ) return;
 		const click = drag.moved < ( e.pointerType === 'mouse' ? TAP_SLOP.mouse : TAP_SLOP.touch );
 		drag = null;
-		if ( active && enabled && click && ! glide ) walkToClick( e );
+		if ( active && enabled && click && ! glide && ! ignoreClick?.( e ) ) walkToClick( e );
 
 	} );
 	canvas.addEventListener( 'pointercancel', () => ( drag = null ) );

@@ -22,7 +22,10 @@ const SEAT_BOTTOM = - 0.40;
 const SEAT_FRONT = 0.02;
 const MODEL_HEIGHT = 1.9;
 // A man sitting, hat and all, about 1.5 m: the seat 0.43 m over his heels.
-const HEIGHT = 1.5; // m
+export const SANTA_HEIGHT = 1.5; // m
+const HEIGHT = SANTA_HEIGHT;
+// How much he glows while the VR ray points at him (santa-greeting.ts): VR has no cursor.
+const LIT = 0.25;
 
 // Which edges will do.
 const NEAR = 20, FAR = 150; // m from the crossing's middle, across
@@ -150,6 +153,18 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
-	return { sitDown, update, where, get seated() { return seat !== null; } };
+	// Lit a little, or not: while the VR ray points at him from near enough to press him.
+	function setLit( on: boolean ) {
+
+		santa.traverse( obj => {
+
+			const material = ( obj as THREE.Mesh ).material as THREE.MeshStandardMaterial | undefined;
+			if ( material?.emissive ) material.emissive.setScalar( on ? LIT : 0 );
+
+		} );
+
+	}
+
+	return { sitDown, update, where, setLit, get seated() { return seat !== null; } };
 
 }

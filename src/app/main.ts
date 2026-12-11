@@ -27,6 +27,7 @@ import { DEPTH_PRESETS_CM, snowfallIntensity } from '../domain/snow/scenario-sto
 import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type ClearanceWalls } from '../domain/snow/clearance-mask';
 import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
+import { createSantaGreeting } from '../figures/santa-greeting';
 import { createOrbitGlide } from '../experience/orbit-glide';
 import { createAboveKeys } from '../experience/above-keys';
 import { drawRadar, radarFrom, radarWords } from '../ui/santa-radar';
@@ -130,6 +131,12 @@ function seatSanta( dt: number ) {
 	if ( ! santa.sitDown() && santaTries === SANTA_TRIES ) console.info( 'サンタが座れる屋上のへりが見つかりませんでした' );
 
 }
+
+// "メリークリスマス" over him when he is pressed from within 30 m (santa-greeting.ts): clicked or
+// tapped on a page, the right hand's ray and trigger in VR (the hand panel, below).
+const greeting = createSantaGreeting( { scene, where: () => santa.where() } );
+const santaPointer = greeting.watchPointer( { canvas: renderer.domElement, camera, enabled: () => ! renderer.xr.isPresenting } );
+const greetingEye = new THREE.Vector3();
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
@@ -323,6 +330,11 @@ const xrPanel = createXRHandPanel( {
 		if ( at ) locomotion.arrive( vrSantaPose( at ) );
 
 	},
+	figure: {
+		hit: ray => greeting.hit( ray, camera.getWorldPosition( greetingEye ) ),
+		onPoint: on => santa.setLit( on ),
+		onPress: () => greeting.greet(),
+	},
 } );
 
 // 上空へ・地上へ in VR: up or down where the user is, facing the same way, as on a PC (the user,
@@ -355,6 +367,7 @@ const street = createStreetView( {
 	camera, controls, canvas: renderer.domElement, grounding, bounds: coords.bounds,
 	groundAtRay: ray => city.groundAtRay( ray ),
 	stick: touchUI ? createTouchStick( $( '#stick-zone' ) ) : undefined,
+	ignoreClick: e => santaPointer.hits( e ), // a click on Santa greets, and doesn't walk to his roof
 } );
 
 // W A S D over the town, from above (above-keys.ts).
@@ -652,6 +665,8 @@ renderer.setAnimationLoop( () => {
 	if ( loadingBar.done ) seatSanta( dt );
 	santa.update();
 	if ( santa.seated && santaPart.hidden ) santaPart.hidden = false;
+	greeting.update( dt, camera.getWorldPosition( greetingEye ) );
+	if ( ! xr.isPresenting ) santaPointer.update();
 	updateRadar( dt );
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
