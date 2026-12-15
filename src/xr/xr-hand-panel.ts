@@ -32,7 +32,7 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 	figure?: {
 		hit: ( ray: THREE.Ray ) => number | null, // how far along the ray it is met, or null
 		onPoint: ( on: boolean ) => void, // pointed at, or no longer
-		onPress: () => void,
+		onPress: () => number | null, // s until it lands from its hop, felt too; null if it doesn't
 	},
 } ) {
 
@@ -257,8 +257,10 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 
 			} else if ( heldOnFigure && pointing ) {
 
-				figure?.onPress();
+				const landsIn = figure?.onPress() ?? null;
 				tick( right, 0.6, 30 );
+				const hand = right;
+				if ( landsIn !== null ) setTimeout( () => tick( hand, 0.4, 40 ), landsIn * 1000 );
 
 			}
 

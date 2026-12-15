@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CityData } from '../data/city-data-adapter';
 import type { RoofSnow } from '../domain/snow/roof-snow';
+import type { SantaPose } from './santa-show';
 import modelUrl from './models/santa.glb?url';
 
 // Santa sitting on the edge of a roof, a different one each time the page opens, his legs over the
@@ -36,6 +37,13 @@ const FACING_WITHIN = 45; // degrees between where he looks and the crossing's m
 const MIN_LENGTH = 1.6; // m of edge to sit on (he is about 1.2 m wide)
 const LEVEL = 0.15; // m: the edge's ends at most this far apart in height
 const FREE_BELOW = 2.5; // m: nothing (a lower roof, an eave) this near under his feet
+// Nor anything up to his feet this near in front of him, where 降参 puts the eye, 2 m off (main.ts):
+// it was inside a building for 1 roof in 10, and elsewhere a low wall hid him to the chest
+// (2026-12-15). Looked for close together, as such walls are thin.
+const FREE_IN_FRONT = Array.from( { length: 15 }, ( _, i ) => 0.3 + 0.15 * i ); // m out from the edge, to 2.4
+const FREE_ASIDE = [ - 0.4, 0, 0.4 ]; // m along it
+const FEET = 0.4; // m under his seat
+const SKY = 1000; // m, over every roof
 
 export function createSanta( { scene, city, roofSnow }: {
 	scene: THREE.Scene,
@@ -150,14 +158,20 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
-	// High enough over the ground, and nothing just under the feet.
+	// High enough over the ground, nothing just under the feet, and nothing standing right in front.
 	function fits( { point, outward }: Candidate ) {
 
 		const outX = point.x + outward.x * 0.7, outZ = point.z + outward.z * 0.7;
 		const ground = city.loadedGroundHeightAt( outX, outZ );
 		if ( ground === null || point.y - ground < LOW ) return false;
 		const below = city.roofBelow( outX, point.y - 0.05, outZ );
-		return below === null || below <= point.y - FREE_BELOW;
+		if ( below !== null && below > point.y - FREE_BELOW ) return false;
+		return FREE_IN_FRONT.every( out => FREE_ASIDE.every( side => {
+
+			const roof = city.roofBelow( point.x + outward.x * out - outward.z * side, SKY, point.z + outward.z * out + outward.x * side );
+			return roof === null || roof <= point.y - FEET;
+
+		} ) );
 
 	}
 
@@ -184,22 +198,35 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
+	let lift = 0; // m over his seat, hopping (santa-show.ts)
+
 	// Call once a frame: on the snow on the roof.
 	function update() {
 
-		if ( seat ) santa.position.y = seat.y + roofSnow.thickness();
+		if ( seat ) santa.position.y = seat.y + roofSnow.thickness() + lift;
 
 	}
 
-	// Where he is (his middle, on the snow now), the top of his head, and the way he faces, level;
-	// null until he sits. From his position and turn, not his matrix, which is a frame behind.
+	// Hopping, squashed or stretched about his seat (the group's origin).
+	function setPose( pose: SantaPose ) {
+
+		lift = pose.lift;
+		santa.scale.set( pose.wide, pose.tall, pose.wide );
+		update();
+
+	}
+
+	// Where he is: his seat on the snow now and his middle, neither moving as he hops; the top of
+	// his head, which does; and the way he faces, level. Null until he sits. From his position and
+	// turn, not his matrix, which is a frame behind.
 	function where() {
 
 		if ( ! seat ) return null;
-		const middle = santa.position.clone().setY( santa.position.y + HEIGHT / 2 );
-		const top = headTop.clone().applyAxisAngle( UP, santa.rotation.y ).add( santa.position );
+		const on = santa.position.clone().setY( santa.position.y - lift );
+		const middle = on.clone().setY( on.y + HEIGHT / 2 );
+		const top = headTop.clone().multiply( santa.scale ).applyAxisAngle( UP, santa.rotation.y ).add( santa.position );
 		const facing = new THREE.Vector3( Math.sin( santa.rotation.y ), 0, Math.cos( santa.rotation.y ) );
-		return { middle, top, facing };
+		return { seat: on, middle, top, facing };
 
 	}
 
@@ -215,6 +242,6 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
-	return { sitDown, update, where, setLit, get seated() { return seat !== null; } };
+	return { sitDown, update, where, setPose, setLit, get seated() { return seat !== null; } };
 
 }

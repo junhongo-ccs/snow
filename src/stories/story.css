@@ -44,3 +44,26 @@
 	border: 0;
 	transform-origin: 0 0;
 }
+
+/* サンタを押したとき: a button over the view, which fills the rest. */
+.story-santa {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px;
+	background: #12161c;
+}
+.story-santa > button {
+	align-self: center;
+	min-height: 44px;
+	padding: 0 24px;
+}
+.santa-stage {
+	flex: 1;
+	min-height: 0;
+	position: relative;
+	overflow: hidden;
+}
+.santa-stage canvas { position: absolute; inset: 0; }

@@ -13,6 +13,7 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // Of the view's distance per second, at first. naisui-3d's 0.4 is for a city's width; over Shibuya's
 // crossing it crossed the town in 2 s.
 const PAN_SPEED = 0.15;
+const LEAST_DISTANCE = 20; // m: nearer (in front of Santa, 降参), as fast as from here, not a crawl
 const MOVE_RAMP = 3; // s held to reach full speed
 const PAN_EASE_IN = 0.25; // s: how soon it takes up the speed
 const PAN_GLIDE = 0.5; // s: how slowly it comes to rest
@@ -73,7 +74,7 @@ export function createAboveKeys( { camera, controls, bounds, taking }: {
 		if ( forward.lengthSq() < 1e-6 ) forward.set( 0, 1, 0 ).applyQuaternion( camera.quaternion ).setY( 0 );
 		forward.normalize();
 		right.crossVectors( forward, camera.up ).normalize();
-		const speed = camera.position.distanceTo( controls.target ) * PAN_SPEED * ( 1 + 3 * boost );
+		const speed = Math.max( LEAST_DISTANCE, camera.position.distanceTo( controls.target ) ) * PAN_SPEED * ( 1 + 3 * boost );
 		if ( moving ) wanted.copy( forward ).multiplyScalar( y ).addScaledVector( right, x ).normalize().multiplyScalar( speed );
 		else wanted.set( 0, 0, 0 );
 		velocity.lerp( wanted, 1 - Math.exp( - dt / ( moving ? PAN_EASE_IN : PAN_GLIDE ) ) );

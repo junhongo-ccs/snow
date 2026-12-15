@@ -1,15 +1,20 @@
 import * as THREE from 'three';
+import { LAND, createSantaShow, type SantaPose } from './santa-show';
+import { createSantaVoice } from './santa-voice';
 
 // "メリークリスマス" over Santa's head when he is pressed (the user, 2026-12-11): a click or tap
 // on a PC or a phone, the right hand's ray and trigger in VR (xr-hand-panel.ts).
 //
 // Only from within REACH. Pressing a dot of a pixel or two far away is not finding him (the user:
 // "1ｐｘのものを押されても見つけたことにはならない"); from 30 m he stands about 38 px tall on a PC.
-// 降参 lands 22 m from him (main.ts), so it is greeted too (the user's call).
+// 降参 lands right in front of him (main.ts), and is greeted too (the user's call).
 //
 // A speech bubble standing over him, turned to the eye: the same thing on a page and in VR, tied
 // to where he was found. After naisui-3d's billboard.ts. It goes after SHOWN seconds; no button to
 // close it, as it hides little of the view.
+//
+// He hops and stars fly around him too, and the bubble swells out of his head (santa-show.ts). A
+// device set to show less motion gets the bubble alone. Either way he laughs (santa-voice.ts).
 //
 // Showing that he can be pressed: on a PC the cursor turns to a hand over him, in VR he glows and
 // the controller ticks. A phone has no cursor and nothing to hover with: nothing there.
@@ -18,8 +23,8 @@ const REACH = 30; // m from the eye to his middle, height included (as the radar
 const HIT_RADIUS = 1; // m around his middle: he is 1.5 m tall and about 1.2 m wide
 const SHOWN = 4; // s
 const FADE = 0.5; // s, at the end of SHOWN
-const SIZE = 0.05; // the bubble's height over its distance: the same size on screen, near or far
-// (about 38 px on an 800 px tall view, 50 px in the headset)
+const SIZE = 0.075; // the bubble's height over its distance: the same size on screen, near or far
+// (about 57 px on an 800 px tall view; at 0.05 the words were only about 12 px, until 2026-12-15)
 const GAP = 0.15; // between his hat and the bubble's tail, of the bubble's height: the same on
 // screen near or far (a gap in meters showed wide close up, the bubble being small there)
 const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move (as street-view.ts)
@@ -63,10 +68,14 @@ function paintBubble( canvas: HTMLCanvasElement ) {
 
 }
 
-export function createSantaGreeting( { scene, where }: {
+const lessMotion = matchMedia( '(prefers-reduced-motion: reduce)' );
+
+export function createSantaGreeting( { scene, where, setPose, reducedMotion = () => lessMotion.matches }: {
 	scene: THREE.Scene,
-	where: () => { middle: THREE.Vector3, top: THREE.Vector3 } | null, // his middle and the top of
-	// his head, null until he sits (santa.ts)
+	where: () => { seat: THREE.Vector3, middle: THREE.Vector3, top: THREE.Vector3, facing: THREE.Vector3 } | null,
+	// null until he sits (santa.ts)
+	setPose: ( pose: SantaPose ) => void, // hops him
+	reducedMotion?: () => boolean,
 } ) {
 
 	const canvas = document.createElement( 'canvas' );
@@ -84,6 +93,8 @@ export function createSantaGreeting( { scene, where }: {
 	bubble.visible = false;
 	scene.add( bubble );
 
+	const show = createSantaShow( { scene } );
+	const voice = createSantaVoice();
 	let shownFor = Infinity;
 	const sphere = new THREE.Sphere( new THREE.Vector3(), HIT_RADIUS );
 	const meet = new THREE.Vector3();
@@ -99,22 +110,35 @@ export function createSantaGreeting( { scene, where }: {
 
 	}
 
-	function greet() {
+	// From the start again, if he is still being greeted. Says how long until he lands from his hop
+	// (s), for the controller to tick then; null if he doesn't hop.
+	function greet(): number | null {
 
+		const at = where();
+		if ( ! at ) return null;
+		const reduced = reducedMotion();
 		shownFor = 0;
 		paintBubble( canvas );
 		texture.needsUpdate = true;
+		show.play( { seat: at.seat, facing: at.facing, reduced } );
+		voice.play();
+		return reduced ? null : LAND;
 
 	}
 
-	// Call once a frame, with the eye (the camera's, the headset's in VR).
-	function update( dt: number, eye: THREE.Vector3 ) {
+	// Call once a frame, after santa.update(), with the eye (the camera's, the headset's in VR) and
+	// the drawn viewport's height (px).
+	function update( dt: number, eye: THREE.Vector3, viewportHeight: number ) {
 
 		shownFor += dt;
+		show.update( dt, eye, viewportHeight );
+		setPose( show.pose() );
 		const at = where();
 		bubble.visible = at !== null && shownFor < SHOWN;
 		if ( ! at || ! bubble.visible ) return;
-		const height = eye.distanceTo( at.top ) * SIZE;
+		const height = eye.distanceTo( at.top ) * SIZE * show.bubbleSize();
+		bubble.visible = height > 0; // not yet swelling
+		if ( ! bubble.visible ) return;
 		bubble.position.copy( at.top ).setY( at.top.y + height * GAP );
 		bubble.scale.set( height * aspect, height, 1 );
 		bubble.lookAt( eye );
@@ -188,7 +212,7 @@ export function createSantaGreeting( { scene, where }: {
 
 	}
 
-	return { hit, greet, update, watchPointer };
+	return { hit, greet, update, watchPointer, dispose: voice.dispose };
 
 }
 

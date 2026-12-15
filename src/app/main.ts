@@ -132,9 +132,10 @@ function seatSanta( dt: number ) {
 
 }
 
-// "メリークリスマス" over him when he is pressed from within 30 m (santa-greeting.ts): clicked or
-// tapped on a page, the right hand's ray and trigger in VR (the hand panel, below).
-const greeting = createSantaGreeting( { scene, where: () => santa.where() } );
+// "メリークリスマス" over him, a hop and stars, when he is pressed from within 30 m
+// (santa-greeting.ts): clicked or tapped on a page, the right hand's ray and trigger in VR (the
+// hand panel, below).
+const greeting = createSantaGreeting( { scene, where: () => santa.where(), setPose: pose => santa.setPose( pose ) } );
 const santaPointer = greeting.watchPointer( { canvas: renderer.domElement, camera, enabled: () => ! renderer.xr.isPresenting } );
 const greetingEye = new THREE.Vector3();
 
@@ -212,7 +213,8 @@ store.subscribe( ( s, previous ) => {
 const controls = new OrbitControls( camera, renderer.domElement );
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
-controls.minDistance = 20;
+const NEAREST = 20; // m to the point looked at
+controls.minDistance = NEAREST;
 controls.maxDistance = coords.extent * 2;
 controls.screenSpacePanning = false;
 // As a map, as naisui-3d's PLATEAU version: the left button grabs the town and slides it level, the
@@ -234,6 +236,24 @@ const START_PITCH = 50 * Math.PI / 180; // looking down
 	camera.position.set( 0, START_HEIGHT, 0 );
 	controls.target.copy( toward.multiplyScalar( START_HEIGHT / Math.tan( START_PITCH ) ) );
 	controls.update();
+
+}
+
+// 降参 goes nearer than NEAREST, up to Santa's face (below). From there the orbit may stay as near,
+// and draws back faster, a wheel's click being a share of the distance; once it is as far off as
+// NEAREST again, the town's own limits are back.
+const NEAREST_SANTA = 1; // m
+const ZOOM_NEAR_SANTA = 3; // times the orbit's own
+function allowNear( near: boolean ) {
+
+	controls.minDistance = near ? NEAREST_SANTA : NEAREST;
+	controls.zoomSpeed = near ? ZOOM_NEAR_SANTA : 1;
+
+}
+
+function endNear() {
+
+	if ( controls.minDistance < NEAREST && camera.position.distanceTo( controls.target ) >= NEAREST ) allowNear( false );
 
 }
 
@@ -352,13 +372,26 @@ function vrPoseHere( above: number ): Pose {
 
 }
 
-// 降参 in VR: in the air in front of Santa, a little above him, facing him.
-const VR_SANTA_DISTANCE = 6; // m
-const VR_SANTA_ABOVE = 2; // m, the eyes over his middle
-function vrSantaPose( at: { middle: THREE.Vector3, facing: THREE.Vector3 } ): Pose {
+// Where 降参（サンタの場所へ） goes: in the air right in front of Santa, about as high as his face
+// (the user, 2026-12-15: "サンタの目の前でいい", 2 m out of 1, 2 and 3 seen side by side). It was 22 m
+// off and 30° over him, 6 m in VR, and there another building stood in between for about half of
+// the roofs he sits on.
+const SANTA_DISTANCE = 2; // m
+const SANTA_LOOK_AT = 0.75; // m over his seat: his chest, the bubble over his head in view too
+const SANTA_EYE = 1; // m over his seat
+function inFrontOfSanta( { seat, facing }: { seat: THREE.Vector3, facing: THREE.Vector3 } ) {
 
-	const eye = at.middle.clone().addScaledVector( at.facing, VR_SANTA_DISTANCE ).setY( at.middle.y + VR_SANTA_ABOVE );
-	return { position: eye.clone().setY( eye.y - EYE_HEIGHT ), yaw: Math.atan2( at.facing.x, at.facing.z ) };
+	return {
+		eye: seat.clone().addScaledVector( facing, SANTA_DISTANCE ).setY( seat.y + SANTA_EYE ),
+		lookAt: seat.clone().setY( seat.y + SANTA_LOOK_AT ),
+	};
+
+}
+
+function vrSantaPose( at: { seat: THREE.Vector3, facing: THREE.Vector3 } ): Pose {
+
+	const { eye } = inFrontOfSanta( at );
+	return { position: eye.setY( eye.y - EYE_HEIGHT ), yaw: Math.atan2( at.facing.x, at.facing.z ) };
 
 }
 
@@ -397,23 +430,19 @@ const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
 	if ( touchUI ) menu.setOpen( false );
 
 } );
-// 降参（サンタの場所へ）: the view from above, glided to in front of Santa and a little above him,
-// looking at him. Shown once he sits (the loop), so the button also says he is out there: he is
+// 降参（サンタの場所へ）: the view from above, glided to right in front of Santa. Shown once he sits (the loop), so the button also says he is out there: he is
 // small and hard to find, and it could seem he wasn't placed at all (the user, 2026-12-09).
-const SANTA_VIEW_DISTANCE = 22; // m; the orbit comes no nearer than 20 (controls.minDistance)
-const SANTA_VIEW_PITCH = 30 * Math.PI / 180; // looking down at him, over what is in front of him
 const orbitGlide = createOrbitGlide( { camera, controls } );
 const santaPart = $( '#santa-part' );
 $( '#santa-button' ).addEventListener( 'click', () => {
 
 	const at = santa.where();
 	if ( ! at ) return;
-	const position = at.middle.clone()
-		.addScaledVector( at.facing, SANTA_VIEW_DISTANCE * Math.cos( SANTA_VIEW_PITCH ) )
-		.setY( at.middle.y + SANTA_VIEW_DISTANCE * Math.sin( SANTA_VIEW_PITCH ) );
+	const { eye, lookAt } = inFrontOfSanta( at );
 	if ( street.active ) street.quit();
 	aboveKeys.stop();
-	orbitGlide.to( position, at.middle );
+	allowNear( true );
+	orbitGlide.to( eye, lookAt );
 	renderViewUI();
 	if ( touchUI ) menu.setOpen( false );
 
@@ -630,6 +659,7 @@ renderer.setAnimationLoop( () => {
 
 		aboveKeys.update( dt );
 		controls.update();
+		endNear();
 		keepInBounds();
 		keepAboveGround( dt );
 
@@ -665,13 +695,14 @@ renderer.setAnimationLoop( () => {
 	if ( loadingBar.done ) seatSanta( dt );
 	santa.update();
 	if ( santa.seated && santaPart.hidden ) santaPart.hidden = false;
-	greeting.update( dt, camera.getWorldPosition( greetingEye ) );
+	const viewportHeight = xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height;
+	greeting.update( dt, camera.getWorldPosition( greetingEye ), viewportHeight );
 	if ( ! xr.isPresenting ) santaPointer.update();
 	updateRadar( dt );
 	// Stood up once the first load is in, on ground of its finest elevation.
 	if ( loadingBar.done ) clearanceWalls?.update( dt );
 	// The eye: `camera` carries the headset's pose in VR too (as a child of the rig).
-	snowfall.update( dt, camera.getWorldPosition( eyePosition ), xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height, xr.isPresenting );
+	snowfall.update( dt, camera.getWorldPosition( eyePosition ), viewportHeight, xr.isPresenting );
 	updateSnowLabel();
 	updateStatus( dt );
 	renderer.render( scene, camera );
