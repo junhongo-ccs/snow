@@ -7,7 +7,7 @@ Windows の会社の PC では、ファイアウォールの例外が効かず�
 - **保存してすぐ Quest で見る**：push を待たずに、Mac の開発サーバーを Quest のブラウザで開く。
 - **Quest の計測値を見る**：fps やタイルのメモリが、数秒ごとに Mac のターミナルに出る（`src/diagnostics/report.ts`。公開版では動かない）。
 - **Quest のブラウザのコンソールを見る**：USB でつなぎ、Mac の Chrome から Quest のエラーやログを読む。
-- **録画を受け取る**：Quest で録った動画を Mac に移す。
+- **録画を受け取る**：Quest で録った動画を、スマホか Mac に移す。
 
 アプリの中身と操作は [README](../README.md)、仕組みは [architecture.md](architecture.md) にあります。
 
@@ -88,7 +88,7 @@ Quest のブラウザ（Chromium）は、USB でつなぐと Mac の Chrome か�
 2. Quest と Mac を USB-C ケーブルでつなぎ、ヘッドセットに出る「USB デバッグを許可」を許可する。
 3. Mac の Chrome で `chrome://inspect/#devices` を開くと、Quest のブラウザで開いているページが出る。「inspect」で、コンソール・ネットワーク・性能を見られる。
 
-## 5. Quest の録画を Mac に移す
+## 5. Quest の録画を受け取る
 
 録画（ヘッドセットだけでできる）：
 
@@ -96,7 +96,15 @@ Quest のブラウザ（Chromium）は、USB でつなぐと Mac の Chrome か�
 2. 録画中は視界に赤い点が出る。止めるのも同じメニューから。
 3. 片目ぶんの見え方が、平面の動画になる。ブラウザで ENTER VR した中も録れる。
 
-Mac に移す：
+スマホの Meta Horizon アプリで受け取る（いちばん簡単。ケーブルも Mac も要らない）：
+
+1. Quest の「設定」→「カメラ」で、写真と動画の同期をオンにする。**1 分を超える動画は自動では同期されない**ので、Quest の「ギャラリー」でその動画のオプションから「同期」を選ぶ。
+2. Quest を Wi-Fi につなぎ、電源を入れたまま、ほかのアプリを開かずに置いておく。アプリを開いたり Wi-Fi が切れたりすると、同期は失敗する。
+3. スマホの Meta Horizon アプリで、メニューの「ギャラリー」から動画を開き、ダウンロードする。パソコンなら、ブラウザで [meta.com/gallery](https://www.meta.com/gallery) からもダウンロードできる。
+
+（[Meta の説明](https://www.meta.com/help/quest/317431133450056/)。メニューの名前は、アプリの版によって違うことがある。）
+
+Mac にケーブルで移す（長い動画や、Wi-Fi が使えないとき）：
 
 1. Mac に [OpenMTP](https://openmtp.ganeshrvel.com/)（無料のファイル転送アプリ）を入れる。Meta の手順は Windows 向けだけで、Mac は Android 機器と同じ方法で取り出す。
 2. Quest と Mac を USB-C ケーブルでつなぎ、ヘッドセットに出る「データへのアクセスを許可」を許可する。
