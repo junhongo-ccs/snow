@@ -1,7 +1,7 @@
 // The face of the panel on the left hand in VR (xr-hand-panel.ts): its layout, what can be pointed
 // at on it, and its drawing on a canvas. Like the page's menu, with only what VR needs from it
 // (2026-12-09, the user): the snow's height as a tag, its presets, the view (上空へ・地上へ),
-// 降参（サンタの場所へ）, and how to move and the credits, folded. Falling snow and the clearance
+// 降参（サンタの場所へ） and 再挑戦, and how to move and the credits, folded. Falling snow and the clearance
 // are on X and Y, and seen in the scene. Also drawn by Storybook (src/stories/vr.stories.ts).
 //
 // Laid out in the page's CSS px and drawn at SCALE canvas px each: a 14px label is 40 canvas px,
@@ -12,12 +12,12 @@ import { drawRadar, radarWords, type Radar } from '../ui/santa-radar';
 
 export const PANEL_WIDTH = 320; // CSS px, as the page's menu
 export const SCALE = 40 / 14; // canvas px per CSS px
-export const PANEL_MAX_HEIGHT = 720; // CSS px, with a folded part open (how to move, the tallest)
+export const PANEL_MAX_HEIGHT = 760; // CSS px, with a folded part open (how to move, the tallest)
 export const PANEL_PX = { width: Math.round( PANEL_WIDTH * SCALE ), height: Math.round( PANEL_MAX_HEIGHT * SCALE ) };
 
 export type PanelView = 'above' | 'street';
 export type PanelFold = 'howto' | 'credits';
-export type PanelItem = `preset:${ number }` | `view:${ PanelView }` | 'santa' | `fold:${ PanelFold }`;
+export type PanelItem = `preset:${ number }` | `view:${ PanelView }` | 'santa' | 'retry' | `fold:${ PanelFold }`;
 
 export type PanelState = {
 	cm: number, // the snow's height now, as it moves
@@ -37,17 +37,20 @@ export type PanelContent = {
 	howto: string[],
 	credits: string[],
 	santaIcon: string[], // its paths, in a 20 × 20 box
+	retryIcon: string[], // in Material Symbols' box, 960 × 960 up from the baseline
 };
 
 export function panelContent( page: ParentNode, presets: number[] ): PanelContent {
 
 	const texts = ( sel: string ) => [ ...page.querySelectorAll( sel ) ].map( el => el.textContent!.replace( /\s+/g, ' ' ).trim() );
+	const paths = ( sel: string ) => [ ...page.querySelectorAll( sel ) ].map( p => p.getAttribute( 'd' )! );
 	return {
 		title: texts( '#panel h1' )[ 0 ] ?? '',
 		presets,
 		howto: texts( '#vr-hint li' ),
 		credits: texts( '#attribution .nb' ),
-		santaIcon: [ ...page.querySelectorAll( '#santa-button svg path' ) ].map( p => p.getAttribute( 'd' )! ),
+		santaIcon: paths( '#santa-button svg path' ),
+		retryIcon: paths( '#santa-retry svg path' ),
 	};
 
 }
@@ -74,6 +77,9 @@ function colors() {
 		buttonInk: '#0f5c32', // 降参's words and icon, on white (style.css .santa-button)
 		buttonHover: '#e3f2e8', // 降参, white, under the ray
 		buttonPressed: '#c3e3cd', // and pressed
+		retry: '#33734f', // 再挑戦, a quiet Christmas green, its words white (style.css .santa-retry)
+		retryHover: '#3b805a',
+		retryPressed: '#285c3f',
 		viewFrame: '#8a919d', // the view switch's gray (style.css .view-presets)
 		viewText: '#16191e',
 		hover: 'rgb(255 255 255 / 0.10)', // under the ray: VR has no cursor, so this shows where it points
@@ -109,10 +115,18 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 		ctx.stroke();
 
 	} );
-	const icon = ( paths: string[], x: number, y: number, color: string ) => paint( () => {
+	// 20 px across; `symbol`: one of Material Symbols.
+	const icon = ( paths: string[], x: number, y: number, color: string, symbol = false ) => paint( () => {
 
 		ctx.save();
 		ctx.translate( x, y );
+		if ( symbol ) {
+
+			ctx.scale( 20 / 960, 20 / 960 );
+			ctx.translate( 0, 960 );
+
+		}
+
 		ctx.fillStyle = color;
 		for ( const d of paths ) ctx.fill( new Path2D( d ) );
 		ctx.restore();
@@ -255,6 +269,15 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 		const lx = x + ( w - 20 - 8 - ctx.measureText( label ).width ) / 2;
 		icon( content.santaIcon, lx, y + ( h - 20 ) / 2, c.buttonInk );
 		text( label, lx + 28, y + h / 2, 14, c.buttonInk, { bold: true } );
+		y += h + 8;
+
+		// 再挑戦, the same shape in green (style.css .santa-retry).
+		rect( x, y, w, h, 8, state.pressed === 'retry' ? c.retryPressed : state.hover === 'retry' ? c.retryHover : c.retry );
+		hits.push( { item: 'retry', x, y, w, h } );
+		const retry = '再挑戦する';
+		const rx = x + ( w - 20 - 8 - ctx.measureText( retry ).width ) / 2;
+		icon( content.retryIcon, rx, y + ( h - 20 ) / 2, '#fff', true );
+		text( retry, rx + 28, y + h / 2, 14, '#fff', { bold: true } );
 		y += h;
 
 	}

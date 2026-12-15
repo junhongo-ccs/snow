@@ -32,6 +32,13 @@ export function createOrbitGlide( { camera, controls }: {
 
 	}
 
+	// Broken off, the view left where it is for the caller to set.
+	function stop() {
+
+		glide = null;
+
+	}
+
 	function update( dt: number ) {
 
 		if ( ! glide ) return;
@@ -48,6 +55,6 @@ export function createOrbitGlide( { camera, controls }: {
 
 	}
 
-	return { to, update, get gliding() { return glide !== null; } };
+	return { to, stop, update, get gliding() { return glide !== null; } };
 
 }

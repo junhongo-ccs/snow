@@ -321,8 +321,23 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// Height of the first roof or deck below `fromY` at (x, z), or null.
 	function roofBelow( x: number, fromY: number, z: number ): number | null {
 
+		return roofAmong( inView( [ buildings, bridges ] ), x, fromY, z );
+
+	}
+
+	function roofAmong( tiles: THREE.Object3D[], x: number, fromY: number, z: number ): number | null {
+
 		down.ray.origin.set( x, fromY, z );
-		return down.intersectObjects( inView( [ buildings, bridges ] ), true )[ 0 ]?.point.y ?? null;
+		return down.intersectObjects( tiles, true )[ 0 ]?.point.y ?? null;
+
+	}
+
+	// The same over the tiles in view now, whatever comes into view or leaves it later: for a search
+	// that takes some frames (santa.ts).
+	function roofsInViewNow(): ( x: number, fromY: number, z: number ) => number | null {
+
+		const tiles = inView( [ buildings, bridges ] );
+		return ( x, fromY, z ) => roofAmong( tiles, x, fromY, z );
 
 	}
 
@@ -346,7 +361,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, groundAtRay, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, roofsInViewNow, groundAtRay, dispose };
 
 }
 

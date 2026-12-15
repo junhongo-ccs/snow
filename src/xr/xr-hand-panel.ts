@@ -21,7 +21,7 @@ const REDRAW_EVERY = 0.1; // s, as the radar moves with the head (pressing redra
 
 export type PanelReading = { cm: number, targetCm: number, santa: boolean, radar: Radar | null };
 
-export function createXRHandPanel( { renderer, rig, content, read, onPreset, onView, onSanta, figure }: {
+export function createXRHandPanel( { renderer, rig, content, read, onPreset, onView, onSanta, onRetry, figure }: {
 	renderer: THREE.WebGLRenderer,
 	rig: THREE.Group,
 	content: PanelContent,
@@ -29,6 +29,7 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 	onPreset: ( cm: number ) => void,
 	onView: ( view: PanelView ) => void,
 	onSanta: () => void,
+	onRetry: () => void, // 再挑戦: Santa elsewhere, the user back at the start
 	figure?: {
 		hit: ( ray: THREE.Ray ) => number | null, // how far along the ray it is met, or null
 		onPoint: ( on: boolean ) => void, // pointed at, or no longer
@@ -172,6 +173,11 @@ export function createXRHandPanel( { renderer, rig, content, read, onPreset, onV
 
 			view = null;
 			onSanta();
+
+		} else if ( item === 'retry' ) {
+
+			view = 'street'; // back where VR starts
+			onRetry();
 
 		} else if ( item.startsWith( 'fold:' ) ) {
 

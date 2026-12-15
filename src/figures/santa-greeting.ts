@@ -14,7 +14,7 @@ import { createSantaVoice } from './santa-voice';
 // close it, as it hides little of the view.
 //
 // He hops and stars fly around him too, and the bubble swells out of his head (santa-show.ts). A
-// device set to show less motion gets the bubble alone. Either way he laughs (santa-voice.ts).
+// device set to show less motion gets the bubble alone. Either way he laughs; the stars chime as they burst (santa-voice.ts).
 //
 // Showing that he can be pressed: on a PC the cursor turns to a hand over him, in VR he glows and
 // the controller ticks. A phone has no cursor and nothing to hover with: nothing there.
@@ -121,8 +121,17 @@ export function createSantaGreeting( { scene, where, setPose, reducedMotion = ()
 		paintBubble( canvas );
 		texture.needsUpdate = true;
 		show.play( { seat: at.seat, facing: at.facing, reduced } );
-		voice.play();
+		voice.play( { stars: ! reduced } );
 		return reduced ? null : LAND;
+
+	}
+
+	// Cut short, as he goes elsewhere.
+	function stop() {
+
+		shownFor = Infinity;
+		show.stop();
+		voice.stop();
 
 	}
 
@@ -212,7 +221,7 @@ export function createSantaGreeting( { scene, where, setPose, reducedMotion = ()
 
 	}
 
-	return { hit, greet, update, watchPointer, dispose: voice.dispose };
+	return { hit, greet, stop, update, watchPointer, dispose: voice.dispose };
 
 }
 

@@ -17,7 +17,7 @@ const HOP = 0.5; // m up at the top
 const SWELL_FROM = 0.2, SWELL_TO = 0.5;
 
 const STARS = 44;
-const BURST = 0.3; // s from the press: about the top of the hop
+export const BURST = 0.3; // s from the press: about the top of the hop
 const CHEST = 0.8; // m over his seat, where they burst from
 const COLORS = [ '#ffc21a', '#f5a800', '#ffd75e' ];
 const DRAG = 2.6; // 1/s: how soon the burst is spent
@@ -148,6 +148,12 @@ export function createSantaShow( { scene }: { scene: THREE.Scene } ) {
 
 	}
 
+	function stop() {
+
+		t = Infinity;
+
+	}
+
 	// Once a frame, with the eye and the drawn viewport's height (px).
 	function update( dt: number, eye: THREE.Vector3, viewportHeight: number ) {
 
@@ -193,6 +199,6 @@ export function createSantaShow( { scene }: { scene: THREE.Scene } ) {
 
 	}
 
-	return { play, update, pose, bubbleSize };
+	return { play, stop, update, pose, bubbleSize };
 
 }

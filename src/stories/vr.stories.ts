@@ -37,7 +37,7 @@ type PanelArgs = {
 	radar: boolean, radarAngle: number, radarAcross: number, radarAbove: number,
 };
 const PANEL_ITEMS: PanelItem[] = [
-	'preset:0', 'preset:50', 'preset:150', 'preset:300', 'view:above', 'view:street', 'santa', 'fold:howto', 'fold:credits',
+	'preset:0', 'preset:50', 'preset:150', 'preset:300', 'view:above', 'view:street', 'santa', 'retry', 'fold:howto', 'fold:credits',
 ];
 const page = new DOMParser().parseFromString( pageHtml, 'text/html' );
 

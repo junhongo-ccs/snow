@@ -89,7 +89,7 @@ function createStage( args: Args ) {
 	scene.updateMatrixWorld( true );
 	const santa = createSanta( {
 		scene,
-		city: { buildings: { group: { children: [ roof ] } }, loadedGroundHeightAt: () => 0, roofBelow: () => null } as unknown as CityData,
+		city: { buildings: { group: { children: [ roof ] } }, loadedGroundHeightAt: () => 0, roofsInViewNow: () => () => null } as unknown as CityData,
 		roofSnow: { outerEdges: () => edge, thickness: () => thickness } as unknown as RoofSnow,
 	} );
 	santa.sitDown();

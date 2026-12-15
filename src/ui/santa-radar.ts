@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 
-export const RADAR_RANGE = 200; // m to the rim: Santa sits 20–150 m from the crossing
+export const RADAR_RANGE = 350; // m to the rim: Santa sits 20–350 m from the crossing (santa.ts)
 const SANTA_RED = '#e53935';
 
 // Santa from the user: the angle off the way the user faces (radians, clockwise seen from above, 0

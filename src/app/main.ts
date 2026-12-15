@@ -139,6 +139,25 @@ const greeting = createSantaGreeting( { scene, where: () => santa.where(), setPo
 const santaPointer = greeting.watchPointer( { canvas: renderer.domElement, camera, enabled: () => ! renderer.xr.isPresenting } );
 const greetingEye = new THREE.Vector3();
 
+// 再挑戦: Santa on another roof, and the user back at once where the page opens (VR: where it
+// starts), to look for him again (the user, 2026-12-15: "瞬時に出発地点に戻す"; left in front of
+// him, the view was of an empty roof). The radar shows the new place by itself.
+function startOver() {
+
+	if ( santa.sitElsewhere() ) greeting.stop();
+	if ( renderer.xr.isPresenting ) locomotion.arrive( vrStartPose() );
+	else {
+
+		street.quit();
+		aboveKeys.stop();
+		orbitGlide.stop();
+		viewFromStart();
+		renderViewUI();
+
+	}
+
+}
+
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
 // opens with the URL's depth already in place, not rising to it.
@@ -229,15 +248,22 @@ controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGH
 // wider, but going down from there missed the crossing.
 const START_HEIGHT = 190; // m
 const START_PITCH = 50 * Math.PI / 180; // looking down
-{
+function viewFromStart() {
 
+	// What is left of a drag, spent before the view is set, or it would slide on from there.
+	controls.enableDamping = false;
+	controls.update();
+	controls.enableDamping = true;
+	allowNear( false );
 	const { at, facing } = site.vrStart;
 	const toward = coords.toLocal( facing[ 0 ], facing[ 1 ], 0 ).sub( coords.toLocal( at[ 0 ], at[ 1 ], 0 ) ).setY( 0 ).normalize();
 	camera.position.set( 0, START_HEIGHT, 0 );
 	controls.target.copy( toward.multiplyScalar( START_HEIGHT / Math.tan( START_PITCH ) ) );
+	controls.enabled = true;
 	controls.update();
 
 }
+
 
 // 降参 goes nearer than NEAREST, up to Santa's face (below). From there the orbit may stay as near,
 // and draws back faster, a wheel's click being a share of the distance; once it is as far off as
@@ -256,6 +282,8 @@ function endNear() {
 	if ( controls.minDistance < NEAREST && camera.position.distanceTo( controls.target ) >= NEAREST ) allowNear( false );
 
 }
+
+viewFromStart();
 
 // Keep the point looked at within the bounds (dragging could slide it off to where nothing is
 // shown); the camera moves with it, so the view keeps its angle.
@@ -350,6 +378,7 @@ const xrPanel = createXRHandPanel( {
 		if ( at ) locomotion.arrive( vrSantaPose( at ) );
 
 	},
+	onRetry: startOver,
 	figure: {
 		hit: ray => greeting.hit( ray, camera.getWorldPosition( greetingEye ) ),
 		onPoint: on => santa.setLit( on ),
@@ -449,6 +478,8 @@ $( '#santa-button' ).addEventListener( 'click', () => {
 } );
 // iOS Safari shows :active (the pressed blue, style.css) only on what listens for touches.
 $( '#santa-button' ).addEventListener( 'touchstart', () => {}, { passive: true } );
+$( '#santa-retry' ).addEventListener( 'click', startOver );
+$( '#santa-retry' ).addEventListener( 'touchstart', () => {}, { passive: true } );
 
 // サンタレーダー, above it: Santa from the camera, its top the way the view faces (the user,
 // 2026-12-09). Redrawn ten times a second while it shows.

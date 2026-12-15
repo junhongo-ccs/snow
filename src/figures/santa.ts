@@ -10,9 +10,13 @@ import modelUrl from './models/santa.glb?url';
 // slab of snow on it (roof-snow.ts), rising and sinking with it.
 //
 // The roof is picked once the first load is in, from the outer roof edges roof-snow.ts found on
-// the building tiles then shown: one near the crossing, high enough that the legs hang free, low or
+// the building tiles then shown: one within FAR of the crossing, high enough that the legs hang free, low or
 // as high as the towers. Not always seen from the street: finding him, from above too, is part of
 // the fun (the user, 2026-12-08).
+//
+// 再挑戦 moves him to another roof (the user, 2026-12-15). Only the tiles in view are there to look
+// for roofs on, and by then the view may be anywhere, two meters from him even; so the roofs are
+// looked for once, as he first sits, and kept.
 //
 // The model: "Seated Santa Claus" by restore50, CC BY 4.0 (README, 3D モデル), lightened from
 // 330k triangles to about 16k.
@@ -31,7 +35,10 @@ const LIT = 0.25;
 const HEAD_BAND = 0.3; // m
 
 // Which edges will do.
-const NEAR = 20, FAR = 150; // m from the crossing's middle, across
+// FAR: 150 until 2026-12-15 (the user: with the radar and 降参, farther is fine). The town ends 400 m
+// off on each side (site.ts), and the tiles reach past that, undrawn, where no one can go: he keeps
+// well inside.
+const NEAR = 20, FAR = 350; // m from the crossing's middle, across
 const LOW = 6; // m at least over the ground below the edge
 const FACING_WITHIN = 45; // degrees between where he looks and the crossing's middle
 const MIN_LENGTH = 1.6; // m of edge to sit on (he is about 1.2 m wide)
@@ -44,6 +51,11 @@ const FREE_IN_FRONT = Array.from( { length: 15 }, ( _, i ) => 0.3 + 0.15 * i ); 
 const FREE_ASIDE = [ - 0.4, 0, 0.4 ]; // m along it
 const FEET = 0.4; // m under his seat
 const SKY = 1000; // m, over every roof
+// The roofs kept for 再挑戦, and how long a frame may go on looking for them.
+const SPOTS = 40;
+const LOOK_FOR = 3; // ms
+const APART = 40; // m at least between any two of them: nearer, it looked like the same place again
+// (the user, 2026-12-15)
 
 export function createSanta( { scene, city, roofSnow }: {
 	scene: THREE.Scene,
@@ -159,51 +171,111 @@ export function createSanta( { scene, city, roofSnow }: {
 	}
 
 	// High enough over the ground, nothing just under the feet, and nothing standing right in front.
-	function fits( { point, outward }: Candidate ) {
+	function fits( { point, outward }: Candidate, roofBelow: CityData[ 'roofBelow' ] ) {
 
 		const outX = point.x + outward.x * 0.7, outZ = point.z + outward.z * 0.7;
 		const ground = city.loadedGroundHeightAt( outX, outZ );
 		if ( ground === null || point.y - ground < LOW ) return false;
-		const below = city.roofBelow( outX, point.y - 0.05, outZ );
+		const below = roofBelow( outX, point.y - 0.05, outZ );
 		if ( below !== null && below > point.y - FREE_BELOW ) return false;
 		return FREE_IN_FRONT.every( out => FREE_ASIDE.every( side => {
 
-			const roof = city.roofBelow( point.x + outward.x * out - outward.z * side, SKY, point.z + outward.z * out + outward.x * side );
+			const roof = roofBelow( point.x + outward.x * out - outward.z * side, SKY, point.z + outward.z * out + outward.x * side );
 			return roof === null || roof <= point.y - FEET;
 
 		} ) );
 
 	}
 
-	// Picks the roof, once the first load is in (main.ts). False if none would do.
-	function sitDown() {
+	// Where he may sit, all APART from each other: those he hasn't sat on yet, and those he has, the
+	// longest ago first, where he is now last. And what is left to look through for more.
+	const waiting: Candidate[] = [];
+	const used: Candidate[] = [];
+	let untried: Candidate[] = [];
+	let roofBelow: CityData[ 'roofBelow' ] = () => null;
 
-		const all = candidates();
-		// In a random order, testing until one fits.
-		for ( let i = all.length - 1; i >= 0; i -- ) {
+	// Looks through them until `enough` are waiting, or for `ms`.
+	function look( enough: number, ms = Infinity ) {
 
-			const j = Math.floor( Math.random() * ( i + 1 ) );
-			[ all[ i ], all[ j ] ] = [ all[ j ], all[ i ] ];
-			if ( ! fits( all[ i ] ) ) continue;
-			seat = all[ i ].point;
-			santa.position.copy( seat );
-			// The model looks along +z; a turn about y by atan2(x, z) faces it along (x, z).
-			santa.rotation.y = Math.atan2( all[ i ].outward.x, all[ i ].outward.z );
-			santa.visible = true;
-			return true;
+		const until = performance.now() + ms;
+		const near = ( a: Candidate, b: Candidate ) => Math.hypot( a.point.x - b.point.x, a.point.z - b.point.z ) < APART;
+		while ( waiting.length < enough && untried.length > 0 && performance.now() < until ) {
+
+			const candidate = untried.pop()!;
+			if ( waiting.some( s => near( s, candidate ) ) || used.some( s => near( s, candidate ) ) ) continue;
+			if ( fits( candidate, roofBelow ) ) waiting.push( candidate );
 
 		}
 
-		return false;
+	}
+
+	function sitOn( spot: Candidate ) {
+
+		used.push( spot );
+		seat = spot.point;
+		santa.position.copy( seat );
+		// The model looks along +z; a turn about y by atan2(x, z) faces it along (x, z).
+		santa.rotation.y = Math.atan2( spot.outward.x, spot.outward.z );
+		santa.visible = true;
+		update();
+
+	}
+
+	// Picks the roof, once the first load is in (main.ts). False if none would do.
+	function sitDown() {
+
+		waiting.length = used.length = 0;
+		untried = candidates();
+		// In a random order.
+		for ( let i = untried.length - 1; i > 0; i -- ) {
+
+			const j = Math.floor( Math.random() * ( i + 1 ) );
+			[ untried[ i ], untried[ j ] ] = [ untried[ j ], untried[ i ] ];
+
+		}
+
+		roofBelow = city.roofsInViewNow();
+		look( 1 );
+		const first = waiting.shift();
+		if ( ! first ) return false;
+		sitOn( first );
+		return true;
+
+	}
+
+	// 再挑戦: to another roof, well away from this one and from all he has sat on, until there are no
+	// more; then round again from the first. False if there is no other.
+	function sitElsewhere() {
+
+		if ( ! seat ) return false;
+		look( 1 ); // pressed before another has been found
+		const next = waiting.shift() ?? ( used.length > 1 ? used.shift() : undefined );
+		if ( ! next ) return false;
+		sitOn( next );
+		return true;
 
 	}
 
 	let lift = 0; // m over his seat, hopping (santa-show.ts)
 
-	// Call once a frame: on the snow on the roof.
+	// On the snow on the roof.
 	function update() {
 
 		if ( seat ) santa.position.y = seat.y + roofSnow.thickness() + lift;
+
+	}
+
+	// Call once a frame.
+	function frame() {
+
+		update();
+		if ( seat && untried.length > 0 ) {
+
+			look( SPOTS - used.length, LOOK_FOR );
+			if ( waiting.length + used.length >= SPOTS ) untried = [];
+			if ( untried.length === 0 ) roofBelow = () => null; // lets go of the tiles
+
+		}
 
 	}
 
@@ -242,6 +314,6 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
-	return { sitDown, update, where, setPose, setLit, get seated() { return seat !== null; } };
+	return { sitDown, sitElsewhere, update: frame, where, setPose, setLit, get seated() { return seat !== null; } };
 
 }
