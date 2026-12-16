@@ -31,6 +31,7 @@ import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
 import { createSantaGreeting } from '../figures/santa-greeting';
 import { createOrbitGlide } from '../experience/orbit-glide';
+import { createAboveRoofs } from '../experience/above-roofs';
 import { createAboveKeys } from '../experience/above-keys';
 import { drawRadar, radarFrom, radarWords } from '../ui/santa-radar';
 import './style.css';
@@ -161,6 +162,7 @@ function startOver() {
 		street.quit();
 		aboveKeys.stop();
 		orbitGlide.stop();
+		aboveRoofs.reset();
 		viewFromStart();
 		renderViewUI();
 
@@ -452,6 +454,19 @@ const aboveKeys = createAboveKeys( {
 	taking: () => ! street.active && ! orbitGlide.gliding && ! renderer.xr.isPresenting,
 } );
 
+// And over the roofs in its way (above-roofs.ts), their snow too. In front of Santa, 2 m from his
+// roof's edge and 1 m over it, it may stay as near.
+const aboveRoofs = createAboveRoofs( {
+	camera, controls, bounds: coords.bounds,
+	meshes: () => city.structureMeshes(),
+	margin: () => {
+
+		const [ over, aside ] = controls.minDistance < NEAREST ? [ 0.3, 0.3 ] : [ CAMERA_CLEARANCE, 1 ];
+		return { over: over + snow.currentDepthMeters(), aside };
+
+	},
+} );
+
 // ─── the menu (src/ui/menu.ts) ──────────────────────────────────────────────
 // It starts open on a wide screen, to show what can be changed, and closed on a phone, to leave it
 // the view.
@@ -655,7 +670,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 // Handles for poking at the scene from the dev-tools console.
-if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store, street, santa } } );
+if ( import.meta.env.DEV ) Object.assign( window, { app: { renderer, scene, camera, rig, controls, coords, city, snow, grounding, store, street, santa, aboveKeys, aboveRoofs } } );
 
 // Figures for measuring on a Quest, printed by the dev server (src/diagnostics/report.ts).
 const reporter = createReporter( () => {
@@ -686,6 +701,7 @@ renderer.setAnimationLoop( () => {
 	const frameTime = clock.getDelta();
 	const dt = Math.min( frameTime, 0.1 );
 	const xr = renderer.xr;
+	if ( xr.isPresenting || street.active || orbitGlide.gliding ) aboveRoofs.reset();
 	if ( xr.isPresenting ) {
 
 		locomotion.update( dt );
@@ -709,6 +725,7 @@ renderer.setAnimationLoop( () => {
 		endNear();
 		keepInBounds();
 		keepAboveGround( dt );
+		aboveRoofs.update( dt );
 
 	}
 
