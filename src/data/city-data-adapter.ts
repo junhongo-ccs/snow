@@ -361,6 +361,30 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
+	// The buildings' and bridges' meshes the town is made of now, at the detail shown, those out of
+	// view too: the walls around someone walking (walls.ts), who may be walking backward.
+	function structureMeshes(): THREE.Mesh[] {
+
+		type Active = { activeTiles: Set<{ engineData?: { scene?: THREE.Object3D } }> };
+		const meshes: THREE.Mesh[] = [];
+		for ( const t of [ buildings, bridges ] ) {
+
+			for ( const tile of ( t as unknown as Active ).activeTiles ) {
+
+				tile.engineData?.scene?.traverse( obj => {
+
+					if ( ( obj as THREE.Mesh ).isMesh ) meshes.push( obj as THREE.Mesh );
+
+				} );
+
+			}
+
+		}
+
+		return meshes;
+
+	}
+
 	// Where a ray (a click) first meets the ground or a building, or null. For a click now and then:
 	// the terrain's raycast takes a few ms.
 	function groundAtRay( ray: THREE.Raycaster ): THREE.Vector3 | null {
@@ -381,7 +405,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, roofsInViewNow, groundAtRay, dispose };
+	return { terrain, buildings, bridges, update, status, setCacheBudget, groundHeightAt, loadedGroundHeightAt, roofBelow, roofsInViewNow, structureMeshes, groundAtRay, dispose };
 
 }
 

@@ -15,6 +15,7 @@ import { createXRHandPanel } from '../xr/xr-hand-panel';
 import { panelContent } from '../xr/hand-panel-face';
 import { addRoofSnow } from '../domain/snow/roof-snow';
 import { createStreetView } from '../experience/street-view';
+import { createWalls } from '../experience/walls';
 import { createTouchStick } from '../experience/touch-stick';
 import { createChoiceGroup } from '../ui/choice-group';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
@@ -439,6 +440,7 @@ function vrSantaPose( at: { seat: THREE.Vector3, facing: THREE.Vector3 } ): Pose
 // ─── the view from the street (M07) ─────────────────────────────────────────
 const street = createStreetView( {
 	camera, controls, canvas: renderer.domElement, grounding, bounds: coords.bounds,
+	walls: createWalls( () => city.structureMeshes() ),
 	groundAtRay: ray => city.groundAtRay( ray ),
 	stick: touchUI ? createTouchStick( $( '#stick-zone' ) ) : undefined,
 	ignoreClick: e => santaPointer.hits( e ), // a click on Santa greets, and doesn't walk to his roof

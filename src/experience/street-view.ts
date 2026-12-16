@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Footing, SnowGrounding } from '../domain/snow/snow-grounding';
 import type { Stick } from './touch-stick';
+import type { Walls } from './walls';
 
 // Part of M07 CameraExperience: looking around from the street on a PC or a phone. From naisui-3d
 // (street.ts), without the phone's orientation sensor.
@@ -15,7 +16,8 @@ import type { Stick } from './touch-stick';
 // (touch-stick.ts); a click or tap on the ground walks there.
 //
 // The feet stand on the snow, or a roof under it (M10): the floor is measured a few times a second
-// and the snow's depth added every frame, so the view rises and falls with the snow.
+// and the snow's depth added every frame, so the view rises and falls with the snow. However the
+// user walks, the buildings' walls stop them (walls.ts).
 
 const EYE_HEIGHT = 1.6; // m
 const WALK_SPEED = 4; // m/s; Shift: 4×
@@ -23,7 +25,10 @@ const HURRY = 4;
 const WALK_TIME = 0.6; // s to glide to a clicked point
 const DRAG_TURN = 0.005; // rad per px
 const TAP_SLOP = { mouse: 6, touch: 12 }; // px a click or tap may move and still walk there
-const MEASURE_INTERVAL = 0.2; // s between measuring the floor under the feet
+const MEASURE_INTERVAL = 0.2; // s between measuring the floor under the feet, standing
+// m walked after which it is measured again sooner: hurrying off a roof over a lower one, the feet
+// sank toward the street seen between them, into the lower building.
+const MEASURE_DISTANCE = 0.25;
 const GLIDE_TIME = 1.2; // s to come down, and to go up
 const RISE = 60; // m over the feet, for 上空へ (as in VR, main.ts VR_RISE)
 const RISE_PITCH = 45 * Math.PI / 180; // looking down ahead, up there
@@ -35,11 +40,12 @@ const KEYS: Record<string, [ number, number ]> = {
 
 type Glide = { fromPosition: THREE.Vector3, fromQuaternion: THREE.Quaternion, toPosition: THREE.Vector3, toQuaternion: THREE.Quaternion, t: number, done?: () => void };
 
-export function createStreetView( { camera, controls, canvas, grounding, bounds, groundAtRay, stick, ignoreClick }: {
+export function createStreetView( { camera, controls, canvas, grounding, walls, bounds, groundAtRay, stick, ignoreClick }: {
 	camera: THREE.PerspectiveCamera,
 	controls: OrbitControls,
 	canvas: HTMLElement,
 	grounding: SnowGrounding,
+	walls: Walls,
 	bounds: THREE.Box3,
 	groundAtRay: ( ray: THREE.Raycaster ) => THREE.Vector3 | null, // where a click lands
 	stick?: Stick, // a phone's stick, read each frame
@@ -52,6 +58,7 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 	let yaw = 0, pitch = 0; // turned left from north; up from level
 	let footing: Footing | null = null;
 	let sinceMeasure = Infinity;
+	const measuredAt = new THREE.Vector2();
 	let walk: { from: THREE.Vector3, to: THREE.Vector3, t: number } | null = null;
 	let glide: Glide | null = null;
 	const keys = new Set<string>();
@@ -185,25 +192,28 @@ export function createStreetView( { camera, controls, canvas, grounding, bounds,
 			const right = new THREE.Vector3( Math.cos( yaw ), 0, - Math.sin( yaw ) );
 			const step = forward.multiplyScalar( my ).addScaledVector( right, mx ).normalize()
 				.multiplyScalar( WALK_SPEED * ( hurry ? HURRY : 1 ) * dt );
-			feet.add( step ).clamp( bounds.min, bounds.max );
+			walls.move( feet, step.x, step.z );
+			feet.clamp( bounds.min, bounds.max );
 
 		}
 
 		if ( walk ) {
 
+			const eased = ( t: number ) => t * t * ( 3 - 2 * t );
+			const before = eased( walk.t );
 			walk.t = Math.min( 1, walk.t + dt / WALK_TIME );
-			const k = walk.t * walk.t * ( 3 - 2 * walk.t );
-			feet.x = THREE.MathUtils.lerp( walk.from.x, walk.to.x, k );
-			feet.z = THREE.MathUtils.lerp( walk.from.z, walk.to.z, k );
+			const share = eased( walk.t ) - before;
+			walls.move( feet, ( walk.to.x - walk.from.x ) * share, ( walk.to.z - walk.from.z ) * share );
 			if ( walk.t === 1 ) walk = null;
 
 		}
 
 		// Stand on the snow (or a roof's): measured a few times a second, the depth added each frame.
 		sinceMeasure += dt;
-		if ( sinceMeasure >= MEASURE_INTERVAL ) {
+		if ( sinceMeasure >= MEASURE_INTERVAL || Math.hypot( feet.x - measuredAt.x, feet.z - measuredAt.y ) >= MEASURE_DISTANCE ) {
 
 			sinceMeasure = 0;
+			measuredAt.set( feet.x, feet.z );
 			footing = grounding.measure( feet.x, feet.y, feet.z );
 
 		}
