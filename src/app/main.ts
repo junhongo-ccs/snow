@@ -26,7 +26,7 @@ import { foldCreditsIntoMenu } from '../ui/credits';
 import { createMuteButton, saveMuted, savedMuted } from '../ui/mute-button';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
-import { DEPTH_PRESETS_CM, snowfallIntensity } from '../domain/snow/scenario-store';
+import { DEPTH_PRESETS_CM, SANTA_COMES_OVER_CM, snowfallIntensity } from '../domain/snow/scenario-store';
 import { createClearanceWalls, loadClearanceMask, type ClearanceMask, type ClearanceWalls } from '../domain/snow/clearance-mask';
 import { createHachiko } from '../figures/hachiko';
 import { createSanta } from '../figures/santa';
@@ -144,6 +144,17 @@ const bridgeSnow = addRoofSnow( { tiles: city.bridges, snow, toScene: coords.wor
 // on a roof's edge, on its snow, a different roof each time.
 const hachiko = createHachiko( { scene, coords, city, groundElevation: site.groundElevation } );
 const santa = createSanta( { scene, city, roofSnow } );
+// He comes with the snow and goes with it, by its height as drawn; his roof is kept (santa.ts).
+function keepSantaToSnow() {
+
+	const here = Math.round( snow.currentDepthMeters() * 100 ) > SANTA_COMES_OVER_CM;
+	if ( here === santa.here ) return;
+	santa.setHere( here );
+	if ( ! here ) greeting.stop();
+	for ( const sel of [ '#santa-button', '#santa-retry' ] ) $<HTMLButtonElement>( sel ).disabled = ! here;
+
+}
+
 // He picks his roof from the tiles shown once the first load is in; if none will do yet, he tries
 // again now and then, a few times.
 const SANTA_TRIES = 5;
@@ -407,7 +418,7 @@ const xrPanel = createXRHandPanel( {
 		return {
 			cm: Math.round( snow.currentDepthMeters() * 100 ),
 			targetCm: Math.round( store.get().snowDepthCm ),
-			santa: at !== null,
+			santa: santa.seated,
 			radar: at && radarFrom( camera, at.middle ),
 		};
 
@@ -547,12 +558,11 @@ function updateRadar( dt: number ) {
 
 	sinceRadar += dt;
 	if ( sinceRadar < 0.1 || santaPart.hidden || renderer.xr.isPresenting ) return;
-	const at = santa.where();
-	if ( ! at ) return;
+	const at = santa.where(); // null: away, without snow
 	sinceRadar = 0;
 	const size = radarCanvas.clientWidth, ratio = devicePixelRatio;
 	if ( radarCanvas.width !== Math.round( size * ratio ) ) radarCanvas.width = radarCanvas.height = Math.round( size * ratio );
-	const radar = radarFrom( camera, at.middle );
+	const radar = at && radarFrom( camera, at.middle );
 	const css = getComputedStyle( document.documentElement );
 	radarContext.setTransform( ratio, 0, 0, ratio, 0, 0 );
 	radarContext.clearRect( 0, 0, size, size );
@@ -786,6 +796,7 @@ renderer.setAnimationLoop( () => {
 	bridgeSnow.update();
 	hachiko.update( dt );
 	if ( loadingBar.done ) seatSanta( dt );
+	keepSantaToSnow();
 	santa.update();
 	if ( santa.seated && santaPart.hidden ) santaPart.hidden = false;
 	const viewportHeight = xr.isPresenting ? XR_RESOLUTION : drawingBuffer.y || renderer.domElement.height;

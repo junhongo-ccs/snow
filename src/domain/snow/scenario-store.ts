@@ -27,6 +27,7 @@ export function snowfallIntensity( s: Scenario ): SnowfallIntensity {
 }
 
 export const MAX_DEPTH_CM = MAX_DEPTH * 100;
+export const SANTA_COMES_OVER_CM = 10; // Santa is there only with more snow than this (the user, 2026-12-16)
 export const DEPTH_PRESETS_CM = [ 0, 50, 150, 300 ]; // spec F02
 
 type Listener = ( scenario: Scenario, previous: Scenario ) => void;

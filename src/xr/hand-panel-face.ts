@@ -8,7 +8,7 @@
 // 1.2° of view on the left hand, about 0.4 m from the eyes (naisui-3d's type scale, its
 // CLAUDE.md, 文字の大きさ). The colors are the page's (style.css).
 
-import { drawRadar, radarWords, type Radar } from '../ui/santa-radar';
+import { AWAY_WORDS, drawRadar, radarWords, type Radar } from '../ui/santa-radar';
 
 export const PANEL_WIDTH = 320; // CSS px, as the page's menu
 export const SCALE = 40 / 14; // canvas px per CSS px
@@ -24,7 +24,8 @@ export type PanelState = {
 	targetCm: number, // the height chosen: its preset shows pressed
 	view: PanelView | null, // where the last 上空へ・下りる took the user (null after Santa)
 	santa: boolean, // Santa sits on a roof: 降参 shows
-	radar: Radar | null, // Santa from the user, for the radar above 降参 (src/ui/santa-radar.ts)
+	radar: Radar | null, // Santa from the user, for the radar above 降参 (src/ui/santa-radar.ts); null
+	// while he is away, without snow: 降参 and 再挑戦 can't be pressed then
 	open: PanelFold | null,
 	hover: PanelItem | null, // under the right hand's ray
 	pressed: PanelItem | null, // under the ray while the right trigger is held
@@ -62,6 +63,7 @@ const RULE = 12; // above and below a line between parts
 const FONT_FAMILY = 'system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif';
 const VIEW_LABELS: Record<PanelView, string> = { above: '上空へ', street: '下りる' };
 const RADAR_SIZE = 80; // CSS px across
+const AWAY_ALPHA = 0.5; // of 降参 and 再挑戦 while Santa is away (style.css .santa-button:disabled)
 const FOLD_LABELS: Record<PanelFold, string> ={ howto: '操作方法', credits: '出典' };
 
 function colors() {
@@ -245,14 +247,15 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 		y += 1 + RULE;
 
 		// The radar, as in the page's menu (src/ui/santa-radar.ts).
-		if ( state.radar ) {
+		const radar = state.radar, away = radar === null;
+		{
 
 			const r = RADAR_SIZE / 2, cx = PAD + r, cy = y + r;
-			const radar = state.radar;
 			paint( () => drawRadar( ctx, cx, cy, r, radar, { line: c.line, text: c.text, background: c.panel } ) );
 			const tx = PAD + RADAR_SIZE + 16;
-			text( 'サンタレーダー', tx, cy - 12, 14, c.muted );
-			text( radarWords( radar ), tx, cy + 12, 16, c.text );
+			text( 'サンタレーダー', tx, cy - ( away ? 22 : 12 ), 14, c.muted );
+			if ( away ) AWAY_WORDS.forEach( ( line, i ) => text( line, tx, cy + 1 + i * 22, 16, c.text ) );
+			else text( radarWords( radar ), tx, cy + 12, 16, c.text );
 			y += RADAR_SIZE + RULE;
 
 		}
@@ -261,9 +264,10 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 		// corners, white with dark green words and icon (the user, 2026-12-09). On white the hover
 		// and the press tint it green, as the white overlay would not show.
 		const h = 32, x = PAD, w = inner;
+		paint( () => ( ctx.globalAlpha = away ? AWAY_ALPHA : 1 ) );
 		const fill = state.pressed === 'santa' ? c.buttonPressed : state.hover === 'santa' ? c.buttonHover : '#fff';
 		rect( x, y, w, h, 8, fill );
-		hits.push( { item: 'santa', x, y, w, h } );
+		if ( ! away ) hits.push( { item: 'santa', x, y, w, h } );
 		ctx.font = font( 14, true );
 		const label = '降参（サンタの場所へ）';
 		const lx = x + ( w - 20 - 8 - ctx.measureText( label ).width ) / 2;
@@ -273,11 +277,12 @@ export function paintPanel( ctx: CanvasRenderingContext2D, content: PanelContent
 
 		// 再挑戦, the same shape in green (style.css .santa-retry).
 		rect( x, y, w, h, 8, state.pressed === 'retry' ? c.retryPressed : state.hover === 'retry' ? c.retryHover : c.retry );
-		hits.push( { item: 'retry', x, y, w, h } );
+		if ( ! away ) hits.push( { item: 'retry', x, y, w, h } );
 		const retry = '再挑戦する';
 		const rx = x + ( w - 20 - 8 - ctx.measureText( retry ).width ) / 2;
 		icon( content.retryIcon, rx, y + ( h - 20 ) / 2, '#fff', true );
 		text( retry, rx + 28, y + h / 2, 14, '#fff', { bold: true } );
+		paint( () => ( ctx.globalAlpha = 1 ) );
 		y += h;
 
 	}

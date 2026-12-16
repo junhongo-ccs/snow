@@ -18,6 +18,9 @@ import modelUrl from './models/santa.glb?url';
 // for roofs on, and by then the view may be anywhere, two meters from him even; so the roofs are
 // looked for once, as he first sits, and kept.
 //
+// He comes only with the snow (the user, 2026-12-16): with next to none on the ground he is away
+// (main.ts says when), and back on the same roof once it lies again.
+//
 // The model: "Seated Santa Claus" by restore50, CC BY 4.0 (README, 3D モデル), lightened from
 // 330k triangles to about 16k.
 
@@ -82,6 +85,7 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	// The edge he sits on: the point on it (scene), and the roof's height there without snow.
 	let seat: THREE.Vector3 | null = null;
+	let here = true; // or away, his roof kept
 
 	// The top of his head in the group's own frame, for the greeting's bubble (santa-greeting.ts).
 	// Not over the edge's point: he sits on the edge, his body and head back over the roof, and the
@@ -216,7 +220,7 @@ export function createSanta( { scene, city, roofSnow }: {
 		santa.position.copy( seat );
 		// The model looks along +z; a turn about y by atan2(x, z) faces it along (x, z).
 		santa.rotation.y = Math.atan2( spot.outward.x, spot.outward.z );
-		santa.visible = true;
+		santa.visible = here;
 		update();
 
 	}
@@ -290,15 +294,22 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	// Where he is: his seat on the snow now and his middle, neither moving as he hops; the top of
 	// his head, which does; and the way he faces, level. Null until he sits. From his position and
-	// turn, not his matrix, which is a frame behind.
+	// turn, not his matrix, which is a frame behind. Null while he is away, too.
 	function where() {
 
-		if ( ! seat ) return null;
+		if ( ! seat || ! here ) return null;
 		const on = santa.position.clone().setY( santa.position.y - lift );
 		const middle = on.clone().setY( on.y + HEIGHT / 2 );
 		const top = headTop.clone().multiply( santa.scale ).applyAxisAngle( UP, santa.rotation.y ).add( santa.position );
 		const facing = new THREE.Vector3( Math.sin( santa.rotation.y ), 0, Math.cos( santa.rotation.y ) );
 		return { seat: on, middle, top, facing };
+
+	}
+
+	function setHere( on: boolean ) {
+
+		here = on;
+		santa.visible = here && seat !== null;
 
 	}
 
@@ -314,6 +325,6 @@ export function createSanta( { scene, city, roofSnow }: {
 
 	}
 
-	return { sitDown, sitElsewhere, update: frame, where, setPose, setLit, get seated() { return seat !== null; } };
+	return { sitDown, sitElsewhere, update: frame, where, setHere, setPose, setLit, get here() { return here; }, get seated() { return seat !== null; } };
 
 }

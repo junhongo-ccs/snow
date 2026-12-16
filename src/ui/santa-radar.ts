@@ -2,7 +2,8 @@
 // left hand in VR (src/xr/hand-panel-face.ts), drawn the same. The user in the middle facing up,
 // Santa a red dot where he is across, RADAR_RANGE to the rim (farther, on the rim); beside it, how
 // far he is in a straight line, up or down too. A dot near the middle with meters to go says he is
-// above or below (the user, 2026-12-09).
+// above or below (the user, 2026-12-09). Without snow he is away (santa.ts): no dot, and a rumor in
+// place of the meters.
 
 import * as THREE from 'three';
 
@@ -30,18 +31,20 @@ export function radarFrom( eye: THREE.Object3D, santa: THREE.Vector3 ): Radar {
 
 }
 
-export function radarWords( radar: Radar ) {
+export const AWAY_WORDS = [ '雪が積もると、', '来るらしい' ]; // in two lines where one is too short
 
+export function radarWords( radar: Radar | null ) {
+
+	if ( ! radar ) return AWAY_WORDS.join( '' );
 	return `サンタまで 約 ${ Math.round( radar.distance / 10 ) * 10 } m`;
 
 }
 
-// Draws the radar's circle of radius r around (cx, cy), in the context's units.
-export function drawRadar( ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, radar: Radar,
+// Draws the radar's circle of radius r around (cx, cy), in the context's units. Null: he
+// is away.
+export function drawRadar( ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, radar: Radar | null,
 	colors: { line: string, text: string, background: string } ) {
 
-	const k = Math.min( radar.across / RADAR_RANGE, 1 ) * ( r - 5 );
-	const sx = cx + Math.sin( radar.angle ) * k, sy = cy - Math.cos( radar.angle ) * k;
 	ctx.strokeStyle = colors.line;
 	ctx.lineWidth = 1;
 	ctx.beginPath();
@@ -54,14 +57,21 @@ export function drawRadar( ctx: CanvasRenderingContext2D, cx: number, cy: number
 	ctx.lineTo( cx + r, cy );
 	ctx.stroke();
 	// Santa: red, as he is against the snow.
-	ctx.fillStyle = 'rgb(229 57 53 / 0.3)';
-	ctx.beginPath();
-	ctx.arc( sx, sy, 8, 0, Math.PI * 2 );
-	ctx.fill();
-	ctx.fillStyle = SANTA_RED;
-	ctx.beginPath();
-	ctx.arc( sx, sy, 4, 0, Math.PI * 2 );
-	ctx.fill();
+	if ( radar ) {
+
+		const k = Math.min( radar.across / RADAR_RANGE, 1 ) * ( r - 5 );
+		const sx = cx + Math.sin( radar.angle ) * k, sy = cy - Math.cos( radar.angle ) * k;
+		ctx.fillStyle = 'rgb(229 57 53 / 0.3)';
+		ctx.beginPath();
+		ctx.arc( sx, sy, 8, 0, Math.PI * 2 );
+		ctx.fill();
+		ctx.fillStyle = SANTA_RED;
+		ctx.beginPath();
+		ctx.arc( sx, sy, 4, 0, Math.PI * 2 );
+		ctx.fill();
+
+	}
+
 	// The user: a small arrow facing up, over him, so both show when he is right above or below.
 	ctx.fillStyle = colors.text;
 	ctx.strokeStyle = colors.background;

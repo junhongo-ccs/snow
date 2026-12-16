@@ -40,6 +40,8 @@ export const ViewSwitch: Story = { name: '視点のスイッチ', args: { ...inM
 
 export const SantaGiveUp: Story = { name: 'サンタレーダー・降参・再挑戦', args: { ...inMenu( '#view-presets', '.santa-radar', '#santa-button', '#santa-retry' ) } };
 
+export const SantaAway: Story = { name: 'サンタレーダー（積雪10cm以下・サンタがいない）', args: { depth: 0, ...inMenu( '#snow-slider', '#snow-presets', '.santa-radar', '#santa-button', '#santa-retry' ) } };
+
 export const HowTo: Story = { name: '操作方法', args: { ...inMenu( '.howto' ) } };
 
 export const ViewSwitchDisabled: Story = {

@@ -13,8 +13,8 @@
 	/* The slider's filled side and thumb, and the loading bar: a brighter blue, for what moves along
 	   (the user, 2026-12-08). */
 	--progress: #479dff;
-	/* What is only read, not pressed (the snow's height, the speaker's words): black on white, its
-	   corners nearly square, unlike the dark, rounded buttons (the user, 2026-12-16). */
+	/* The speaker's words (.mute-words): black on white, the corners nearly square, unlike the dark,
+	   rounded buttons (the user, 2026-12-16). */
 	--tag-bg: #fff;
 	--tag-text: #000;
 	--tag-radius: 2px;
@@ -159,7 +159,9 @@ body.menu-open .menu-icon { background: transparent; }
 body.menu-open .menu-icon::before { transform: translateY(6px) rotate(45deg); }
 body.menu-open .menu-icon::after { transform: translateY(-6px) rotate(-45deg); }
 
-/* The depth beside ☰ while the menu is closed (spec F06: always on screen). */
+/* The depth beside ☰ while the menu is closed (spec F06: always on screen). Words alone, white with
+   a black edge to read on snow and walls: in a box, dark or white, it was pressed for a button (the
+   user, 2026-12-16). */
 #scenario-chip {
 	position: fixed;
 	top: 10px;
@@ -169,12 +171,15 @@ body.menu-open .menu-icon::after { transform: translateY(-6px) rotate(-45deg); }
 	min-height: 40px;
 	display: flex;
 	align-items: center;
-	padding: 0 12px;
-	font-size: var(--fs-label);
+	gap: 6px;
+	padding: 0 4px;
+	font-size: var(--fs-heading);
 	line-height: var(--lh-label);
-	color: var(--tag-text);
-	background: var(--tag-bg);
-	border-radius: var(--tag-radius);
+	font-weight: bold;
+	letter-spacing: 0.04em;
+	color: #fff;
+	-webkit-text-stroke: 4px #000; /* half of it under the letters: 2px shows */
+	paint-order: stroke fill;
 	white-space: nowrap;
 	pointer-events: none;
 }
@@ -311,7 +316,7 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 }
 .santa-radar canvas { flex: none; width: 80px; height: 80px; }
 .santa-radar-label { font-size: var(--fs-label); line-height: var(--lh-label); color: var(--muted); }
-#santa-distance { font-size: var(--fs-body); line-height: var(--lh-label); }
+#santa-distance { font-size: var(--fs-body); line-height: var(--lh-label); word-break: keep-all; /* 雪が積もると、｜来るらしい */ }
 
 /* 降参（サンタの場所へ）: a button, not a row, so it stands apart from the radar above it: as wide
    as the view's switch, its corners, white, its words and icon a dark green, 8:1 (the user's
@@ -335,6 +340,9 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 }
 @media (hover: hover) { .santa-button:hover { background: #e3f2e8; } }
 .santa-button:active { background: #c3e3cd; }
+
+/* While Santa is away, without snow (main.ts). */
+.santa-button:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 
 /* 再挑戦, under it: the same shape, a quiet Christmas green (the user, 2026-12-15), its words and
    icon white, 5.7:1; the button itself 3:1 against the menu. */

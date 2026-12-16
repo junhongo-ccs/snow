@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/html';
 import { ARG_TYPES, DEFAULT_ARGS, mountScreen, type ScreenArgs, type UI } from './mount';
-import { DEPTH_PRESETS_CM } from '../domain/snow/scenario-store';
+import { DEPTH_PRESETS_CM, SANTA_COMES_OVER_CM } from '../domain/snow/scenario-store';
 import { PANEL_PX, SCALE, paintPanel, panelContent, type PanelFold, type PanelItem, type PanelView } from '../xr/hand-panel-face';
 import pageHtml from 'virtual:page-html';
 import standingImage from './backdrops/street.jpg';
@@ -34,7 +34,7 @@ export const QuestLoading: StoryObj = {
 type PanelArgs = {
 	depth: number, santa: boolean, view: PanelView | 'none', open: PanelFold | 'none',
 	hover: PanelItem | 'none', pressed: boolean, scale: number,
-	radar: boolean, radarAngle: number, radarAcross: number, radarAbove: number,
+	radarAngle: number, radarAcross: number, radarAbove: number,
 };
 const PANEL_ITEMS: PanelItem[] = [
 	'preset:0', 'preset:50', 'preset:150', 'preset:300', 'view:above', 'view:street', 'santa', 'retry', 'fold:howto', 'fold:credits',
@@ -43,7 +43,7 @@ const page = new DOMParser().parseFromString( pageHtml, 'text/html' );
 
 export const HandPanel: StoryObj<PanelArgs> = {
 	name: '左手の操作盤（VR の中）',
-	args: { depth: 150, santa: true, view: 'street', open: 'none', hover: 'none', pressed: false, scale: 0.5, radar: true, radarAngle: 40, radarAcross: 120, radarAbove: 30 },
+	args: { depth: 150, santa: true, view: 'street', open: 'none', hover: 'none', pressed: false, scale: 0.5, radarAngle: 40, radarAcross: 120, radarAbove: 30 },
 	argTypes: {
 		depth: { name: '積雪の高さ (cm)', control: { type: 'range', min: 0, max: 300, step: 10 } },
 		santa: { name: 'サンタが座った', control: 'boolean' },
@@ -52,12 +52,11 @@ export const HandPanel: StoryObj<PanelArgs> = {
 		hover: { name: '光線が指している所', control: 'select', options: [ 'none', ...PANEL_ITEMS ] },
 		pressed: { name: '右トリガーを引いている', control: 'boolean' },
 		scale: { name: '縮小', control: { type: 'range', min: 0.3, max: 1, step: 0.05 } },
-		radar: { name: 'サンタレーダー', control: 'boolean' },
 		radarAngle: { name: 'サンタの向き（°、右回り、0 が正面）', control: { type: 'range', min: - 180, max: 180, step: 5 } },
 		radarAcross: { name: 'サンタまで、地図の上で (m)', control: { type: 'range', min: 0, max: 400, step: 5 } },
 		radarAbove: { name: 'サンタの高さ、自分から (m、下はマイナス)', control: { type: 'range', min: - 200, max: 200, step: 5 } },
 	},
-	render: ( { depth, santa, view, open, hover, pressed, scale, radar, radarAngle, radarAcross, radarAbove } ) => {
+	render: ( { depth, santa, view, open, hover, pressed, scale, radarAngle, radarAcross, radarAbove } ) => {
 
 		const root = document.createElement( 'div' );
 		root.className = 'story-screen story-vr-card';
@@ -72,7 +71,7 @@ export const HandPanel: StoryObj<PanelArgs> = {
 		const { height } = paintPanel( ctx, panelContent( page, DEPTH_PRESETS_CM ), {
 			cm: depth, targetCm: depth, view: view === 'none' ? null : view, santa,
 			open: open === 'none' ? null : open, hover: h, pressed: pressed ? h : null,
-			radar: radar ? { angle: radarAngle * Math.PI / 180, across: radarAcross, distance: Math.hypot( radarAcross, radarAbove ) } : null,
+			radar: depth > SANTA_COMES_OVER_CM ? { angle: radarAngle * Math.PI / 180, across: radarAcross, distance: Math.hypot( radarAcross, radarAbove ) } : null,
 		} );
 		// Only the panel's own height, as the headset shows it.
 		const shown = document.createElement( 'canvas' );
