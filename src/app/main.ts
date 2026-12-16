@@ -105,7 +105,8 @@ scene.add( rig );
 // each look round loaded more.
 const askedTown = params.get( 'town' );
 const lightTown = ! plainBuildings && ( askedTown === 'lite' || ( touchUI && askedTown !== 'full' ) );
-const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce: touchUI ? 1 : undefined, lightTown } );
+const halfFloatGround = ! renderer.extensions.has( 'OES_texture_float_linear' ); // terrain.ts
+const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce: touchUI ? 1 : undefined, lightTown, halfFloatGround } );
 if ( touchUI ) city.setCacheBudget( 'phone' );
 
 // ─── the snow (M03) ─────────────────────────────────────────────────────────

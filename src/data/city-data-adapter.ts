@@ -61,13 +61,14 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 // /plateau's look in naisui-3d: one gray, faces flat so roofs and walls read by the light alone.
 const plainBuilding = new THREE.MeshLambertMaterial( { color: '#b4b9c4', flatShading: true } );
 
-export function createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce, lightTown = false }: {
+export function createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce, lightTown = false, halfFloatGround = false }: {
 	site: Site,
 	coords: Coordinates,
 	baseMap: BaseMapKey,
 	plainBuildings: boolean,
 	textureSize: number, // px: the textured buildings' largest texture side (texture-downscale-plugin.ts)
 	lightTown?: boolean, // the light tiles (site.lightTown), the whole area loaded at once and kept
+	halfFloatGround?: boolean, // for a GPU that can't blend 32-bit floats (terrain.ts)
 	structuresAtOnce?: number, // building and bridge tiles opened at a time (the library's own if left out)
 } ) {
 
@@ -83,7 +84,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	const { tiles: terrain, elevationAt } = createTerrain( site.geoidHeight, baseMap, coords.loadArea(), lightTown );
+	const { tiles: terrain, elevationAt } = createTerrain( site.geoidHeight, baseMap, coords.loadArea(), lightTown, halfFloatGround );
 	terrain.errorTarget = GROUND_DETAIL;
 	watchRootFailure( terrain, '地形' );
 

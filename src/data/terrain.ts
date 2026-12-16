@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { TilesRenderer, type OBB } from '3d-tiles-renderer/three';
 import { LoadRegionPlugin, OBBRegion, TerrainRGBMeshPlugin, XYZTilesOverlay } from '3d-tiles-renderer/three/plugins';
 
@@ -24,6 +25,38 @@ class GSITerrainPlugin extends TerrainRGBMeshPlugin {
 		if ( x === 8388608 ) return this.geoidHeight;
 		const h = ( x < 8388608 ? x : x - 16777216 ) * 0.01;
 		return h + this.geoidHeight;
+
+	}
+
+}
+
+// The terrain plugin hands the GPU the elevations as 32-bit floats, blended between pixels. Blending
+// those takes an extension (OES_texture_float_linear). On a GPU without it every elevation reads as
+// 0: the ground and its snow lay flat some 50 m under the buildings, as on the user's iPhone
+// (2026-12-16; the same picture on a PC with the extension held back). 16-bit floats blend on every
+// WebGL 2 GPU, in steps of 3 to 6 cm at Shibuya's heights. Only what is drawn changes: the plugin
+// keeps its own 32-bit copy, which the heights for walking are read from.
+class HalfFloatGroundPlugin {
+
+	name = 'HALF_FLOAT_GROUND_PLUGIN';
+
+	processTileModel( tile: THREE.Object3D ) {
+
+		tile.traverse( obj => {
+
+			const material = ( obj as THREE.Mesh ).material as THREE.MeshLambertMaterial | undefined;
+			const full = material?.displacementMap;
+			if ( ! material || ! full ) return;
+			const { data, width, height } = full.image as { data: Float32Array, width: number, height: number };
+			const half = new THREE.DataTexture( Uint16Array.from( data, THREE.DataUtils.toHalfFloat ), width, height, THREE.RedFormat, THREE.HalfFloatType );
+			half.minFilter = half.magFilter = THREE.LinearFilter;
+			half.offset.copy( full.offset );
+			half.repeat.copy( full.repeat );
+			half.needsUpdate = true;
+			material.displacementMap = half;
+			if ( material.bumpMap ) material.bumpMap = half;
+
+		} );
 
 	}
 
@@ -86,7 +119,7 @@ export function maskTo( tiles: TilesRenderer, area: OBB, whole = false ) {
 
 }
 
-export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: OBB, whole = false ) {
+export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: OBB, whole = false, halfFloat = false ) {
 
 	const tiles = new TilesRenderer();
 	maskTo( tiles, area, whole );
@@ -98,6 +131,7 @@ export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: O
 		applyOverlayTexture: true,
 	} );
 	tiles.registerPlugin( plugin );
+	if ( halfFloat ) tiles.registerPlugin( new HalfFloatGroundPlugin() );
 	// The elevation above the geoid at a point (degrees), read from the loaded elevation data:
 	// no raycast, so cheap enough to call every frame. Null where none is loaded yet.
 	const DEG = Math.PI / 180;
