@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
+import { PriorityQueue } from '3d-tiles-renderer/core';
 import { GLTFExtensionsPlugin } from '3d-tiles-renderer/three/plugins';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import type { Coordinates } from './coordinates';
@@ -60,12 +61,13 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 // /plateau's look in naisui-3d: one gray, faces flat so roofs and walls read by the light alone.
 const plainBuilding = new THREE.MeshLambertMaterial( { color: '#b4b9c4', flatShading: true } );
 
-export function createCityData( { site, coords, baseMap, plainBuildings, textureSize }: {
+export function createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce }: {
 	site: Site,
 	coords: Coordinates,
 	baseMap: BaseMapKey,
 	plainBuildings: boolean,
 	textureSize: number, // px: the textured buildings' largest texture side (texture-downscale-plugin.ts)
+	structuresAtOnce?: number, // building and bridge tiles opened at a time (the library's own if left out)
 } ) {
 
 	const errors: string[] = [];
@@ -132,6 +134,20 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 	// crossing, nothing at the crossing or west of it: left out. Signals placed from
 	// OpenStreetMap were tried and taken out too: a generic shape, standing in the road, facing the
 	// wrong way, looked stuck on (2026-12-07).)
+
+	// A building tile's image is up to 4096 px, 67 MB once decoded, before it is shrunk. The library
+	// opens 5 tiles at a time: five such at once, 336 MB, stood over the tiles' own memory for a
+	// moment (a PC with the phone's settings), and an iPhone closed the page while loading, "問題が
+	// 繰り返し起きました" (2026-12-16). So the buildings and bridges get a queue of their own, with
+	// fewer at a time; the terrain, whose images are small, keeps the library's.
+	if ( structuresAtOnce ) {
+
+		const queue = new PriorityQueue();
+		queue.maxJobs = structuresAtOnce;
+		queue.priorityCallback = buildings.parseQueue.priorityCallback;
+		buildings.parseQueue = bridges.parseQueue = queue;
+
+	}
 
 	const all = [ terrain, buildings, bridges ];
 	const names = new Map<TilesRenderer, string>( [ [ terrain, '地形' ], [ buildings, '建物' ], [ bridges, '橋梁' ] ] );
