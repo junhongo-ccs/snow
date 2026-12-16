@@ -7,8 +7,8 @@ export type TipsDevice = 'pc' | 'touch' | 'vr';
 // 操作方法, in short: what it takes to get going. The whole is in the menu (view-hints.ts) and, in
 // VR, on the hand's panel.
 const CONTROLS: Record<TipsDevice, readonly string[]> = {
-	pc: [ '左ドラッグ：動かす', '右ドラッグ：回す・傾ける', 'ホイール：近づく', 'W A S D（矢印キー）：進む', '「地上へ」ボタン：街を歩く' ],
-	touch: [ '1本指：回す', '2本指：動かす', 'ピンチ：近づく', '「地上へ」ボタン：街を歩く' ],
+	pc: [ '左ドラッグ：動かす', '右ドラッグ：回す・傾ける', 'ホイール：近づく', 'W A S D（矢印キー）：進む', '「下りる」ボタン：街を歩く' ],
+	touch: [ '1本指：回す', '2本指：動かす', 'ピンチ：近づく', '「下りる」ボタン：街を歩く' ],
 	vr: [ '左スティック：歩く', '右スティック：向きを変える・浮く・沈む', '右トリガー：操作盤を押す', 'A / B：雪を増やす / 減らす' ],
 };
 

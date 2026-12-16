@@ -135,7 +135,7 @@ export function createWalls( meshes: () => THREE.Mesh[] ): Walls {
 	function move( feet: THREE.Vector3, dx: number, dz: number ) {
 
 		const near = meshes();
-		// Before the first step too: 地上へ may come down nearer a wall than a step is long. Or into a
+		// Before the first step too: 下りる may come down nearer a wall than a step is long. Or into a
 		// gap too narrow for the body: along it, then, but not into its walls.
 		const cramped = ! clearOfWalls( feet, before.copy( feet ), near );
 		const steps = Math.max( 1, Math.ceil( Math.hypot( dx, dz ) / STRIDE ) );

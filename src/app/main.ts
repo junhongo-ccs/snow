@@ -282,7 +282,7 @@ controls.screenSpacePanning = false;
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
 // Right over the middle of the crossing, facing as VR starts (north-west, toward Center-gai) and
-// looking down, so the first 地上へ, straight down, stands the user where VR starts (the user,
+// looking down, so the first 下りる, straight down, stands the user where VR starts (the user,
 // 2026-12-09: "初期位置は交差点の真ん中"). It was 340 m north-west of it, looking at it, which was
 // wider, but going down from there missed the crossing.
 const START_HEIGHT = 190; // m
@@ -428,7 +428,7 @@ const xrPanel = createXRHandPanel( {
 	},
 } );
 
-// 上空へ・地上へ in VR: up or down where the user is, facing the same way, as on a PC (the user,
+// 上空へ・下りる in VR: up or down where the user is, facing the same way, as on a PC (the user,
 // 2026-12-09: "その場の空中や地上へ"; VR starts in the crossing's middle). Down on the top of what
 // is under the head: the snow, or a roof's.
 const VR_RISE = 60; // m over the floor, for 上空へ
@@ -500,7 +500,7 @@ const aboveRoofs = createAboveRoofs( {
 const menu = createMenu( { panel: $( '#panel' ), button: $<HTMLButtonElement>( '#menu-toggle' ) } );
 menu.setOpen( ! touchUI && window.innerWidth >= 700 );
 
-// The switch: 上空へ | 地上へ, an elevator straight up and down (street-view.ts), the one pressed
+// The switch: 上空へ | 下りる, an elevator straight up and down (street-view.ts), the one pressed
 // being where the user is, or is going (going up, it shows 上空 at once).
 const viewSwitch = createChoiceGroup<ViewKind>( $( '#view-presets' ), [
 	{ value: 'above', label: VIEW_LABELS.above }, { value: 'street', label: VIEW_LABELS.street },

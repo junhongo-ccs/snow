@@ -8,7 +8,7 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 //
 // The user chose going over to stopping at the wall: one wants to stand on a high roof. Run into a
 // tower and the view goes up its face like an elevator, held off the wall, looking the same way,
-// and comes out over the roof; 地上へ then lands on it. naisui-3d puts the camera over the roof at
+// and comes out over the roof; 下りる then lands on it. naisui-3d puts the camera over the roof at
 // once; 170 m in one frame, there is no telling what happened.
 //
 // Under a bridge or an overhang is outside, and left alone.
@@ -17,7 +17,7 @@ const LEAST_CLIMB = 40; // m/s
 const CLIMB_EASE = 4; // of the height left, a second: fast at the foot of a tower, gentle at its top
 const STEP_UP = 1; // m: a roof this little higher is stepped over at once, without stopping
 // Let go of before the top, the view goes on over the roof by itself, this far: left at its edge,
-// 地上へ would miss the roof and go down to the street.
+// 下りる would miss the roof and go down to the street.
 const CARRY = 8; // m
 const CARRY_SPEED = 16; // m/s
 const STILL = 0.02; // m a frame: less is the last of a glide, not the user going somewhere

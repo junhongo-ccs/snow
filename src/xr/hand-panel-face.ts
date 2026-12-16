@@ -1,6 +1,6 @@
 // The face of the panel on the left hand in VR (xr-hand-panel.ts): its layout, what can be pointed
 // at on it, and its drawing on a canvas. Like the page's menu, with only what VR needs from it
-// (2026-12-09, the user): the snow's height as a tag, its presets, the view (上空へ・地上へ),
+// (2026-12-09, the user): the snow's height as a tag, its presets, the view (上空へ・下りる),
 // 降参（サンタの場所へ） and 再挑戦, and how to move and the credits, folded. Falling snow and the clearance
 // are on X and Y, and seen in the scene. Also drawn by Storybook (src/stories/vr.stories.ts).
 //
@@ -22,7 +22,7 @@ export type PanelItem = `preset:${ number }` | `view:${ PanelView }` | 'santa' |
 export type PanelState = {
 	cm: number, // the snow's height now, as it moves
 	targetCm: number, // the height chosen: its preset shows pressed
-	view: PanelView | null, // where the last 上空へ・地上へ took the user (null after Santa)
+	view: PanelView | null, // where the last 上空へ・下りる took the user (null after Santa)
 	santa: boolean, // Santa sits on a roof: 降参 shows
 	radar: Radar | null, // Santa from the user, for the radar above 降参 (src/ui/santa-radar.ts)
 	open: PanelFold | null,
@@ -60,7 +60,7 @@ export type PanelHit = { item: PanelItem, x: number, y: number, w: number, h: nu
 const PAD = 16;
 const RULE = 12; // above and below a line between parts
 const FONT_FAMILY = 'system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif';
-const VIEW_LABELS: Record<PanelView, string> = { above: '上空へ', street: '地上へ' };
+const VIEW_LABELS: Record<PanelView, string> = { above: '上空へ', street: '下りる' };
 const RADAR_SIZE = 80; // CSS px across
 const FOLD_LABELS: Record<PanelFold, string> ={ howto: '操作方法', credits: '出典' };
 

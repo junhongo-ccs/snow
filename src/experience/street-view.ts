@@ -7,7 +7,7 @@ import type { Walls } from './walls';
 // Part of M07 CameraExperience: looking around from the street on a PC or a phone. From naisui-3d
 // (street.ts), without the phone's orientation sensor.
 //
-// 地上へ and 上空へ are an elevator (the user, 2026-12-09): straight down from where the user is in
+// 下りる and 上空へ are an elevator (the user, 2026-12-09): straight down from where the user is in
 // the air, and straight back up, facing the same way, so going up and down near Santa doesn't move
 // the user away from him. Down on whatever is below, a roof too: the point is not the ground, and
 // a roof is a place to look down from. (They came down on the spot the view was centered on, and
@@ -75,7 +75,7 @@ export function createStreetView( { camera, controls, canvas, grounding, walls, 
 
 	}
 
-	// 地上へ: straight down from where the user is, onto the snow or a roof, facing the way the view
+	// 下りる: straight down from where the user is, onto the snow or a roof, facing the way the view
 	// faced, level.
 	function enter() {
 

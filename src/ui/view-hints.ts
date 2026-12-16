@@ -7,7 +7,7 @@ export type ViewKind = 'above' | 'street';
 // The switch's words: where the user goes, as an elevator, the same as in VR. Not "上空から見る":
 // the user is someone in the town going up and down, not a camera placed to look (the user,
 // 2026-12-09: "見る　で、ぼくのオントロジーとあなたのオントロジーが違う").
-export const VIEW_LABELS: Record<ViewKind, string> = { above: '上空へ', street: '地上へ' };
+export const VIEW_LABELS: Record<ViewKind, string> = { above: '上空へ', street: '下りる' };
 // Where the user is, in 操作方法's label.
 const PLACE_LABELS: Record<ViewKind, string> = { above: '上空', street: '地上' };
 
