@@ -1,7 +1,7 @@
 {
   "name": "snow",
   "version": "0.1.0",
-  "description": "豪雪の渋谷 VR シミュレーター（PLATEAU + 地理院 DEM、PC と Quest 3 の WebXR）",
+  "description": "豪雪の渋谷 3D シミュレーター（PLATEAU + 地理院 DEM、PC と Quest 3 の WebXR）",
   "private": true,
   "type": "module",
   "scripts": {

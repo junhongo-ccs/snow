@@ -1,4 +1,4 @@
-# 豪雪の渋谷 VR シミュレーター: アーキテクチャ v0.2
+# 豪雪の渋谷 3D シミュレーター: アーキテクチャ v0.2
 
 > Claude Code の Gate G0 調査（2026-12-07、naisui-3d `bcef623`、[survey-naisui-3d.md](survey-naisui-3d.md)）を反映した**設計案**。破線は MVP の後の段階（G4・G5）の部分を表す。積雪面の方式は G2 で決める。
 >
