@@ -61,12 +61,13 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 // /plateau's look in naisui-3d: one gray, faces flat so roofs and walls read by the light alone.
 const plainBuilding = new THREE.MeshLambertMaterial( { color: '#b4b9c4', flatShading: true } );
 
-export function createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce }: {
+export function createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce, lightTown = false }: {
 	site: Site,
 	coords: Coordinates,
 	baseMap: BaseMapKey,
 	plainBuildings: boolean,
 	textureSize: number, // px: the textured buildings' largest texture side (texture-downscale-plugin.ts)
+	lightTown?: boolean, // the light tiles (site.lightTown), the whole area loaded at once and kept
 	structuresAtOnce?: number, // building and bridge tiles opened at a time (the library's own if left out)
 } ) {
 
@@ -82,7 +83,7 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	const { tiles: terrain, elevationAt } = createTerrain( site.geoidHeight, baseMap, coords.loadArea() );
+	const { tiles: terrain, elevationAt } = createTerrain( site.geoidHeight, baseMap, coords.loadArea(), lightTown );
 	terrain.errorTarget = GROUND_DETAIL;
 	watchRootFailure( terrain, '地形' );
 
@@ -93,7 +94,9 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 		const tiles = new TilesRenderer( url );
 		tiles.registerPlugin( new GLTFExtensionsPlugin( { rtc: true, dracoLoader } ) );
 		if ( ! plain ) tiles.registerPlugin( new TextureDownscalePlugin( { maxSize: maxTexture } ) );
-		maskTo( tiles, coords.loadArea() );
+		maskTo( tiles, coords.loadArea(), lightTown );
+		// All of the town is there all the time: three.js leaves out what is out of view.
+		if ( lightTown ) tiles.autoDisableRendererCulling = false;
 		tiles.errorTarget = BUILDING_DETAIL;
 		watchRootFailure( tiles, what );
 		tiles.addEventListener( 'load-model', ( { scene: model }: { scene: THREE.Object3D } ) => model.traverse( obj => {
@@ -125,11 +128,11 @@ export function createCityData( { site, coords, baseMap, plainBuildings, texture
 
 	}
 
-	const buildings = structures( plainBuildings ? site.buildings.plain : site.buildings.textured, '建物', plainBuildings, textureSize );
+	const buildings = structures( lightTown ? site.lightTown.buildings : plainBuildings ? site.buildings.plain : site.buildings.textured, '建物', plainBuildings, textureSize );
 	// The bridges' tiles are a few hundred triangles each but carry a texture apiece: at 1024 px,
 	// 42 tiles held 241 MB (2026-12-07). They are gray concrete; 256 px keeps them to about 15 MB.
 	const BRIDGE_TEXTURE = 256;
-	const bridges = structures( site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
+	const bridges = structures( lightTown ? site.lightTown.bridges : site.bridges, '橋梁', plainBuildings, Math.min( textureSize, BRIDGE_TEXTURE ) );
 	// (PLATEAU 渋谷区's street furniture, LOD3, lies only along Meiji-dori, 150–200 m east of the
 	// crossing, nothing at the crossing or west of it: left out. Signals placed from
 	// OpenStreetMap were tried and taken out too: a generic shape, standing in the road, facing the

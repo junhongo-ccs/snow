@@ -49,6 +49,8 @@ import './style.css';
 //   ?bldg=plain           untextured LOD2 buildings, to compare their weight (Gate G1)
 //   ?tex=<px>             the textured buildings' largest texture side (default 1024, a phone 512;
 //                         the data's own is 4096, which doesn't fit in memory)
+//   ?town=lite|full       the light tiles, the whole town loaded at once (a phone's default), or
+//                         PLATEAU's own, loaded as the view needs them (the others')
 //   ?ui=touch|desktop     the phone's screen (stick, lighter tiles) or the PC's, whatever the device
 
 const params = new URLSearchParams( location.search );
@@ -98,7 +100,12 @@ rig.add( camera );
 scene.add( rig );
 
 // ─── the city (M01) ─────────────────────────────────────────────────────────
-const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce: touchUI ? 1 : undefined } );
+// A phone gets the town made light beforehand (public/town-lite), all of it at once. With PLATEAU's
+// own tiles an iPhone closed the page, while loading and on moving on (the user, 2026-12-16), and
+// each look round loaded more.
+const askedTown = params.get( 'town' );
+const lightTown = ! plainBuildings && ( askedTown === 'lite' || ( touchUI && askedTown !== 'full' ) );
+const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce: touchUI ? 1 : undefined, lightTown } );
 if ( touchUI ) city.setCacheBudget( 'phone' );
 
 // ─── the snow (M03) ─────────────────────────────────────────────────────────

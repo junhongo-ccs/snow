@@ -76,19 +76,20 @@ export type BaseMapKey = keyof typeof BASE_MAPS;
 // Load and show only the tiles inside `area` (an OBB in ECEF). Unbounded, a view toward the
 // horizon asks for thousands of tiles out to the edge of the globe, and they tie up the queue the
 // buildings share. The region's error target is infinite, so only the camera decides how fine to
-// load; the region just masks.
-export function maskTo( tiles: TilesRenderer, area: OBB ) {
+// load; the region just masks. With `whole`, all of it is loaded at its finest, wherever the camera
+// looks, and stays: nothing is left to load on looking round.
+export function maskTo( tiles: TilesRenderer, area: OBB, whole = false ) {
 
 	const region = new LoadRegionPlugin();
-	region.addRegion( new OBBRegion( { obb: area, mask: true, errorTarget: Infinity } ) );
+	region.addRegion( new OBBRegion( { obb: area, mask: true, errorTarget: whole ? 0 : Infinity } ) );
 	tiles.registerPlugin( region );
 
 }
 
-export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: OBB ) {
+export function createTerrain( geoidHeight: number, baseMap: BaseMapKey, area: OBB, whole = false ) {
 
 	const tiles = new TilesRenderer();
-	maskTo( tiles, area );
+	maskTo( tiles, area, whole );
 	const plugin = new GSITerrainPlugin( {
 		url: `${ LASER_DEM.url }{z}/{x}/{y}.png`,
 		maxZoom: LASER_DEM.maxZoom,
