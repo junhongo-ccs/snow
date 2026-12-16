@@ -98,7 +98,7 @@ rig.add( camera );
 scene.add( rig );
 
 // ─── the city (M01) ─────────────────────────────────────────────────────────
-const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce: touchUI ? 2 : undefined } );
+const city = createCityData( { site, coords, baseMap, plainBuildings, textureSize, structuresAtOnce: touchUI ? 1 : undefined } );
 if ( touchUI ) city.setCacheBudget( 'phone' );
 
 // ─── the snow (M03) ─────────────────────────────────────────────────────────
