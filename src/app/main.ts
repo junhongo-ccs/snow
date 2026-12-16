@@ -20,6 +20,7 @@ import { createChoiceGroup } from '../ui/choice-group';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
 import { createMenu } from '../ui/menu';
 import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
+import { fillLoadingTips } from '../ui/loading-tips';
 import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
@@ -335,6 +336,8 @@ function vrStartPose(): Pose {
 // Where VR can be entered (a headset's browser), the tiles get the headset's memory budget, and
 // the VR start point is loaded beforehand too, so the street isn't coarse on stepping in.
 let vrCapable = false;
+// The first load's cards say how to move here: in a headset, as in VR.
+fillLoadingTips( isQuest ? 'vr' : touchUI ? 'touch' : 'pc' );
 // Not on a phone: its browser may say VR can be entered, but VR there is no use, and the headset's
 // memory budget and the start point loaded beforehand would only weigh it down.
 initXREntry( {
@@ -344,6 +347,7 @@ initXREntry( {
 		vrCapable = true;
 		city.setCacheBudget( 'headset' );
 		document.body.classList.add( 'headset' ); // only ENTER VR on the page (style.css)
+		fillLoadingTips( 'vr' );
 
 	},
 } );
@@ -575,12 +579,14 @@ const startEye = new THREE.PerspectiveCamera( 100, 1, 0.1, 2e6 );
 
 // ─── the first load ─────────────────────────────────────────────────────────
 // Until the first tiles are in, the view stays put: no dragging, no street, no VR, so nobody
-// steps onto half-loaded, coarse ground. The snow's controls still work.
+// steps onto half-loaded, coarse ground. The loading window lies over the menu, locked too.
 controls.enabled = false;
 street.setEnabled( false );
 viewSwitch.setDisabled( true );
+menu.setLocked( true );
 const loadingBar = createLoadingBar( $( '#loading' ), () => {
 
+	menu.setLocked( false );
 	if ( ! street.active ) controls.enabled = true;
 	street.setEnabled( true );
 	viewSwitch.setDisabled( false );

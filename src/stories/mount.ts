@@ -6,6 +6,7 @@ import { createChoiceGroup } from '../ui/choice-group';
 import { createMenu } from '../ui/menu';
 import { createSnowControls, showHeight } from '../ui/snow-controls';
 import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
+import { fillLoadingTips } from '../ui/loading-tips';
 import { foldCreditsIntoMenu } from '../ui/credits';
 import { createLoadingBar } from '../app/loading-bar';
 import { createTouchStick } from '../experience/touch-stick';
@@ -28,6 +29,7 @@ export type ScreenArgs = {
 	loading: 'none' | 'progress' | 'done' | 'missing', // the first load's bar: gone, part way, just done, or
 	// done with some buildings never loaded
 	progress: number, // %, while loading
+	tip: 'controls' | 'santa', // the card shown while loading (they don't turn here)
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
 	headset: boolean, // opened in a headset's browser (the Quest's): no menu, only ENTER VR
@@ -42,6 +44,7 @@ export const DEFAULT_ARGS: ScreenArgs = {
 	clearance: false,
 	loading: 'none',
 	progress: 40,
+	tip: 'controls',
 	error: '',
 	stick: 'idle',
 	headset: false,
@@ -55,8 +58,9 @@ export const ARG_TYPES = {
 	depth: { name: '積雪の高さ (cm)', control: { type: 'range', min: 0, max: 300, step: 10 } },
 	snowing: { name: '雪を降らせる', control: 'boolean' },
 	clearance: { name: '仮想除雪', control: 'boolean' },
-	loading: { name: '読み込みの棒', control: 'inline-radio', options: [ 'none', 'progress', 'done', 'missing' ] },
+	loading: { name: '読み込みの窓', control: 'inline-radio', options: [ 'none', 'progress', 'done', 'missing' ] },
 	progress: { name: '読み込み (%)', control: { type: 'range', min: 0, max: 99, step: 1 } },
+	tip: { name: '読み込み中のカード', control: 'inline-radio', options: [ 'controls', 'santa' ] },
 	error: { name: 'エラーの文', control: 'text' },
 	stick: { name: 'スティック', control: 'inline-radio', options: [ 'idle', 'pressed' ] },
 	headset: { name: 'Quest のブラウザ', control: 'boolean' },
@@ -130,12 +134,15 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 	setView( a.view );
 	viewSwitch.setDisabled( a.loading === 'progress' );
 
-	// ── the first load's bar
+	// ── the first load's window
 	const loading = $( '#loading' );
+	fillLoadingTips( a.headset ? 'vr' : ui, root );
+	menu.setLocked( a.loading === 'progress' );
 	if ( a.loading === 'none' ) loading.classList.add( 'gone' );
 	else {
 
 		const bar = createLoadingBar( loading, () => {} );
+		bar.showTip( a.tip === 'santa' ? 1 : 0 );
 		if ( a.loading === 'progress' ) bar.update( 0, a.progress / 100, false );
 		else bar.update( 1, 1, true, a.loading === 'missing' ? [ '建物' ] : [] );
 

@@ -453,23 +453,68 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 	white-space: pre-line;
 }
 
-/* The first load (loading-bar.ts): a bar floating at the top middle, fading once done. */
+/* The first load (loading-bar.ts): a window in the middle, over the whole page, menu and all, which
+   takes every press until done; then it lets them through and fades. The page behind is dimmed a
+   little, as it can't be used, yet the town is still seen coming in. */
 #loading {
 	position: fixed;
-	top: 16px;
-	left: 50%;
-	transform: translateX( -50% );
-	width: min( 420px, 60vw );
-	padding: 10px 16px 12px;
-	background: var( --panel-bg );
-	border: 1px solid var( --line );
-	border-radius: 10px;
-	box-shadow: 0 4px 16px rgb( 0 0 0 / 0.15 );
-	pointer-events: none;
-	transition: opacity 0.6s ease;
+	inset: 0;
+	z-index: 40;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	background: rgb(0 0 0 / 0.35);
+	touch-action: none;
+	transition: opacity 0.6s ease, background-color 0.6s ease, visibility 0s linear 0.6s;
 }
 
-#loading.gone { opacity: 0; }
+#loading[hidden] { display: none; } /* display: grid above would show it (the stories hide it) */
+#loading.done { background: transparent; pointer-events: none; }
+#loading.gone { opacity: 0; visibility: hidden; }
+
+.loading-window {
+	width: min(420px, 100%);
+	padding: 20px 24px;
+	background: var(--panel-bg);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);
+}
+
+/* The cards lie on one another, so the window keeps the size of the tallest as they turn. */
+.loading-tips { display: grid; }
+.loading-tip {
+	grid-area: 1 / 1;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+}
+/* In only once the last is out: their words would show through one another. */
+.loading-tip.current { opacity: 1; visibility: visible; transition: opacity 0.25s ease 0.2s; }
+.loading-tip h2 {
+	margin: 0 0 8px;
+	font-size: var(--fs-heading);
+	line-height: var(--lh-title);
+	text-align: center;
+}
+.loading-tip ul {
+	margin: 0;
+	padding: 0 0 0 1.25em;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+
+.loading-dots { display: flex; justify-content: center; gap: 8px; margin: 16px 0; }
+.loading-dots > span { width: 8px; height: 8px; border-radius: 50%; background: var(--off); }
+.loading-dots > span.current { background: var(--text); }
+
+/* Some of it never loaded: the message alone. */
+#loading.missing .loading-tips,
+#loading.missing .loading-dots { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+	.loading-tip, .loading-tip.current { transition: none; }
+}
 
 .loading-label {
 	margin-bottom: 6px;
@@ -612,11 +657,6 @@ body.in-street.touch-ui #stick-zone {
 	border-radius: 50%;
 	background: rgb(255 255 255 / 0.85);
 	box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
-}
-
-/* On a narrower screen the loading bar goes below ☰ and the depth, out of their way. */
-@media (max-width: 900px) {
-	#loading { top: 60px; }
 }
 
 /* On a touch screen, sized for a finger, not a mouse (2026-12-08): what is pressed is 44px or more,

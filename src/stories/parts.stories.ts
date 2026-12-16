@@ -53,17 +53,22 @@ export const ErrorBox: Story = {
 };
 
 export const LoadingProgress: Story = {
-	name: '読み込みの棒（途中）',
+	name: '読み込みの窓（操作方法）',
 	args: { menuOpen: false, loading: 'progress', progress: 40, only: [ '#loading' ] },
 };
 
+export const LoadingSanta: Story = {
+	name: '読み込みの窓（サンタのヒント）',
+	args: { menuOpen: false, loading: 'progress', progress: 70, tip: 'santa', only: [ '#loading' ] },
+};
+
 export const LoadingDone: Story = {
-	name: '読み込みの棒（完了）',
-	args: { menuOpen: false, loading: 'done', only: [ '#loading' ] },
+	name: '読み込みの窓（完了）',
+	args: { menuOpen: false, loading: 'done', tip: 'santa', only: [ '#loading' ] },
 };
 
 export const LoadingMissing: Story = {
-	name: '読み込みの棒（一部を読み込めなかった）',
+	name: '読み込みの窓（一部を読み込めなかった）',
 	args: { menuOpen: false, loading: 'missing', only: [ '#loading' ] },
 };
 
