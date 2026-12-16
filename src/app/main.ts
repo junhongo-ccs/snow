@@ -23,6 +23,7 @@ import { createMenu } from '../ui/menu';
 import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
 import { fillLoadingTips } from '../ui/loading-tips';
 import { foldCreditsIntoMenu } from '../ui/credits';
+import { createMuteButton, saveMuted, savedMuted } from '../ui/mute-button';
 import { createLoadingBar } from './loading-bar';
 import { createSnowfall } from '../rendering/snowfall-effect';
 import { DEPTH_PRESETS_CM, snowfallIntensity } from '../domain/snow/scenario-store';
@@ -164,6 +165,17 @@ function seatSanta( dt: number ) {
 const greeting = createSantaGreeting( { scene, where: () => santa.where(), setPose: pose => santa.setPose( pose ) } );
 const santaPointer = greeting.watchPointer( { canvas: renderer.domElement, camera, enabled: () => ! renderer.xr.isPresenting } );
 const greetingEye = new THREE.Vector3();
+// His sound, off and on, as it was left last time (src/ui/mute-button.ts).
+const muteButton = createMuteButton( $( '#mute-button' ), setMuted );
+function setMuted( muted: boolean ) {
+
+	greeting.setMuted( muted );
+	muteButton.setMuted( muted );
+	saveMuted( muted );
+
+}
+
+setMuted( savedMuted() );
 
 // 再挑戦: Santa on another roof, and the user back at once where the page opens (VR: where it
 // starts), to look for him again (the user, 2026-12-15: "瞬時に出発地点に戻す"; left in front of
@@ -624,9 +636,11 @@ controls.enabled = false;
 street.setEnabled( false );
 viewSwitch.setDisabled( true );
 menu.setLocked( true );
+$( '#mute-button' ).inert = true;
 const loadingBar = createLoadingBar( $( '#loading' ), () => {
 
 	menu.setLocked( false );
+	$( '#mute-button' ).inert = false;
 	if ( ! street.active ) controls.enabled = true;
 	street.setEnabled( true );
 	viewSwitch.setDisabled( false );

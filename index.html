@@ -127,6 +127,7 @@
 					<section class="loading-tip">
 						<h2>サンタかくれんぼのヒント</h2>
 						<ul id="tip-santa"></ul>
+						<p class="loading-sound">※サンタイベントでは音が出ます</p>
 					</section>
 				</div>
 				<div class="loading-dots" aria-hidden="true"><span class="current"></span><span></span></div>
@@ -136,6 +137,13 @@
 			</div>
 		</div>
 
+		<!-- The bottom right: Santa's sound, on and off, with the credits under it on a PC. The speaker
+		     shows the state now, the words what a press does (src/ui/mute-button.ts). -->
+		<div id="corner">
+		<button id="mute-button" type="button" aria-label="サンタをミュートする">
+			<svg class="icon sound-on" viewBox="0 -960 960 960" aria-hidden="true"><path d="M560-131v-82q90-26 145-100t55-168q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 127-78 224.5T560-131ZM120-360v-240h160l200-200v640L280-360H120Zm440 40v-322q47 22 73.5 66t26.5 96q0 51-26.5 94.5T560-320ZM400-606l-86 86H200v80h114l86 86v-252ZM300-480Z"/></svg><svg class="icon sound-off" viewBox="0 -960 960 960" aria-hidden="true"><path d="m616-320-56-56 104-104-104-104 56-56 104 104 104-104 56 56-104 104 104 104-56 56-104-104-104 104Zm-496-40v-240h160l200-200v640L280-360H120Zm280-246-86 86H200v80h114l86 86v-252ZM300-480Z"/></svg>
+			<span class="mute-words" aria-hidden="true">サンタをミュートする</span>
+		</button>
 		<footer id="attribution">
 			<!-- Each piece kept on one line: the line breaks between them (style.css). On a phone the
 			     whole goes into the menu, under 出典 (src/ui/credits.ts). -->
@@ -143,6 +151,7 @@
 			／ <span class="nb"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a></span>
 			／ <span class="nb">3D モデル: <a href="https://skfb.ly/pCtpL" target="_blank" rel="noopener">ハチ公像</a> Elliott Santana</span>・<span class="nb"><a href="https://sketchfab.com/3d-models/seated-santa-claus-89c5ba2f64a74798b66ce8790ed212f2" target="_blank" rel="noopener">サンタ</a> restore50</span><span class="nb">（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>・軽量化）</span>
 		</footer>
+		</div>
 
 		<script type="module" src="/src/app/main.ts"></script>
 	</body>

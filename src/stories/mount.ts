@@ -8,6 +8,7 @@ import { createSnowControls, showHeight } from '../ui/snow-controls';
 import { VIEW_LABELS, showHowTo, type ViewKind } from '../ui/view-hints';
 import { fillLoadingTips } from '../ui/loading-tips';
 import { foldCreditsIntoMenu } from '../ui/credits';
+import { createMuteButton } from '../ui/mute-button';
 import { createLoadingBar } from '../app/loading-bar';
 import { createTouchStick } from '../experience/touch-stick';
 import { drawRadar, radarWords } from '../ui/santa-radar';
@@ -32,6 +33,7 @@ export type ScreenArgs = {
 	tip: 'controls' | 'santa', // the card shown while loading (they don't turn here)
 	error: string, // the error box's text; empty, it is hidden
 	stick: 'idle' | 'pressed',
+	muted: boolean, // Santa's sound off
 	headset: boolean, // opened in a headset's browser (the Quest's): no menu, only ENTER VR
 	santa: boolean, // Santa sat on a roof: サンタレーダー and 降参（サンタの場所へ） show in the menu
 };
@@ -47,6 +49,7 @@ export const DEFAULT_ARGS: ScreenArgs = {
 	tip: 'controls',
 	error: '',
 	stick: 'idle',
+	muted: false,
 	headset: false,
 	santa: true,
 };
@@ -63,6 +66,7 @@ export const ARG_TYPES = {
 	tip: { name: '読み込み中のカード', control: 'inline-radio', options: [ 'controls', 'santa' ] },
 	error: { name: 'エラーの文', control: 'text' },
 	stick: { name: 'スティック', control: 'inline-radio', options: [ 'idle', 'pressed' ] },
+	muted: { name: 'サンタをミュートした', control: 'boolean' },
 	headset: { name: 'Quest のブラウザ', control: 'boolean' },
 	santa: { name: 'サンタが座った', control: 'boolean' },
 } as const;
@@ -147,6 +151,11 @@ export function mountScreen( args: Partial<ScreenArgs>, ui: UI, { only, keep }: 
 		else bar.update( 1, 1, true, a.loading === 'missing' ? [ '建物' ] : [] );
 
 	}
+
+	// ── Santa's sound (nothing sounds here)
+	const muteButton = createMuteButton( $<HTMLButtonElement>( '#mute-button' ), muted => muteButton.setMuted( muted ) );
+	muteButton.setMuted( a.muted );
+	$( '#mute-button' ).inert = a.loading === 'progress';
 
 	// ── errors
 	const errorBox = $( '#status-errors' );

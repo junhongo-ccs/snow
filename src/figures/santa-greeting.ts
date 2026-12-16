@@ -221,7 +221,7 @@ export function createSantaGreeting( { scene, where, setPose, reducedMotion = ()
 
 	}
 
-	return { hit, greet, stop, update, watchPointer, dispose: voice.dispose };
+	return { hit, greet, stop, update, watchPointer, setMuted: voice.setMuted, dispose: voice.dispose };
 
 }
 

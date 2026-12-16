@@ -13,6 +13,11 @@
 	/* The slider's filled side and thumb, and the loading bar: a brighter blue, for what moves along
 	   (the user, 2026-12-08). */
 	--progress: #479dff;
+	/* What is only read, not pressed (the snow's height, the speaker's words): black on white, its
+	   corners nearly square, unlike the dark, rounded buttons (the user, 2026-12-16). */
+	--tag-bg: #fff;
+	--tag-text: #000;
+	--tag-radius: 2px;
 	--scrollbar: #8b8c8c; /* the menu's scrollbar, when it is too tall for the screen: a quiet gray */
 	/* Text sizes by role, from naisui-3d's type scale (its CLAUDE.md, 文字の大きさ). In rem, so the
 	   browser's zoom and the system's text size apply. Don't make sizes outside these. */
@@ -167,9 +172,9 @@ body.menu-open .menu-icon::after { transform: translateY(-6px) rotate(-45deg); }
 	padding: 0 12px;
 	font-size: var(--fs-label);
 	line-height: var(--lh-label);
-	background: var(--panel-bg);
-	border: 1px solid var(--line);
-	border-radius: 8px;
+	color: var(--tag-text);
+	background: var(--tag-bg);
+	border-radius: var(--tag-radius);
 	white-space: nowrap;
 	pointer-events: none;
 }
@@ -504,6 +509,14 @@ body.touch-ui .pc-only, body:not( .touch-ui ) .touch-only { display: none; }
 	line-height: var(--lh-body);
 }
 
+/* Fair warning, at work, in the loading bar's blue (the user, 2026-12-16): 6:1 on the window. */
+.loading-sound {
+	margin: 8px 0 0;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	color: var(--progress);
+}
+
 .loading-dots { display: flex; justify-content: center; gap: 8px; margin: 16px 0; }
 .loading-dots > span { width: 8px; height: 8px; border-radius: 50%; background: var(--off); }
 .loading-dots > span.current { background: var(--text); }
@@ -555,7 +568,8 @@ body:not( .loaded ) #VRButton { display: none !important; }
    credits stay, as their licenses ask. (!important: three.js sets the button's style inline.) */
 body.headset #panel,
 body.headset #menu-toggle,
-body.headset #scenario-chip { display: none !important; }
+body.headset #scenario-chip,
+body.headset #mute-button { display: none !important; }
 body.headset #VRButton {
 	top: 50% !important;
 	left: 50% !important;
@@ -577,10 +591,60 @@ body.headset #VRButton {
 }
 body.headset #VRButton:hover { background: #1f6fb2 !important; }
 
-#attribution {
+/* The bottom right: the speaker, and on a PC the credits under it, however many lines they take. */
+#corner {
 	position: fixed;
 	right: 8px;
 	bottom: 4px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 8px;
+	pointer-events: none; /* the view is dragged beside them */
+}
+#corner > * { pointer-events: auto; }
+
+/* Santa's sound (src/ui/mute-button.ts): ☰'s size and colors, but round (the user, 2026-12-16). */
+#mute-button {
+	position: relative;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	color: var(--text);
+	background: var(--panel-bg);
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+#mute-button:focus-visible { outline: 2px solid #1f6fb2; outline-offset: 2px; }
+#mute-button .icon { width: 24px; height: 24px; }
+#mute-button.muted .sound-on, #mute-button:not( .muted ) .sound-off { display: none; }
+
+/* What a press does, to its left: under a mouse, or on keyboard focus. Not after a finger's tap. */
+.mute-words {
+	position: absolute;
+	right: calc(100% + 8px);
+	top: 50%;
+	transform: translateY(-50%);
+	padding: 4px 8px;
+	font-size: var(--fs-caption);
+	line-height: var(--lh-label);
+	white-space: nowrap;
+	color: var(--tag-text);
+	background: var(--tag-bg);
+	border-radius: var(--tag-radius);
+	pointer-events: none;
+	visibility: hidden;
+}
+#mute-button:focus-visible .mute-words { visibility: visible; }
+@media (hover: hover) {
+	#mute-button:hover .mute-words { visibility: visible; }
+}
+
+#attribution {
 	font-size: var(--fs-min);
 	line-height: var(--lh-label);
 	color: #1d2733;
@@ -661,7 +725,8 @@ body.in-street.touch-ui #stick-zone {
 
 /* On a touch screen, sized for a finger, not a mouse (2026-12-08): what is pressed is 44px or more,
    with 8px or more between one and the next (Apple HIG 44pt, Material 48dp, WCAG 2.5.5). */
-body.touch-ui #menu-toggle { width: 48px; height: 48px; }
+body.touch-ui #menu-toggle, body.touch-ui #mute-button { width: 48px; height: 48px; }
+body.touch-ui #corner { right: max(10px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
 body.touch-ui.menu-open #menu-toggle { left: calc(min(320px, 86vw) - 52px); }
 body.touch-ui #scenario-chip { left: calc(max(10px, env(safe-area-inset-left)) + 56px); min-height: 48px; }
 /* The title's middle at 34px, level with the bigger ×'s (10px down, 48px high). */

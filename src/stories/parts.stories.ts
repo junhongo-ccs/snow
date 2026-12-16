@@ -87,7 +87,9 @@ export const StickPressed: Story = {
 	render: renderTouch,
 };
 
-export const Attribution: Story = { name: '出典（PC・画面の右下）', args: { menuOpen: false, only: [ '#attribution' ] } };
+export const SoundOn: Story = { name: '画面の右下（音が出る。PC は出典も）', args: { menuOpen: false, only: [ '#corner' ] } };
+
+export const SoundOff: Story = { name: '画面の右下（サンタをミュートした）', args: { menuOpen: false, muted: true, only: [ '#corner' ] } };
 
 // On a phone the credits are in the menu, folded under 出典 (src/ui/credits.ts): shown open.
 export const AttributionTouch: Story = {

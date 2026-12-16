@@ -37,12 +37,14 @@ export function createSantaVoice() {
 
 	let context: AudioContext | null = null;
 	let playing: AudioBufferSourceNode[] = [];
+	let muted = false;
 
 	// From the start, cutting off the last ones. `stars`: they burst, and chime. A file that isn't
 	// in yet is silent.
 	function play( { stars }: { stars: boolean } ) {
 
 		stop();
+		if ( muted ) return;
 		context ??= new AudioContext();
 		// Suspended until allowed, and again by a phone that went to another app.
 		if ( context.state !== 'running' ) context.resume().catch( () => {} );
@@ -69,6 +71,14 @@ export function createSantaVoice() {
 
 	}
 
+	// Muted, he laughs no more, from that moment; unmuted, from the next press.
+	function setMuted( on: boolean ) {
+
+		muted = on;
+		if ( on ) stop();
+
+	}
+
 	function dispose() {
 
 		context?.close();
@@ -77,6 +87,6 @@ export function createSantaVoice() {
 
 	}
 
-	return { play, stop, dispose };
+	return { play, stop, setMuted, dispose };
 
 }
