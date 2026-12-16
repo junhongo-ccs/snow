@@ -86,6 +86,20 @@ renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.xr.enabled = true;
 document.body.appendChild( renderer.domElement );
 
+// A right drag turns the view, and ended in the browser's menu (the user, 2026-12-16): OrbitControls
+// keeps it away only while it is enabled, not on the street. None for a right press that began on
+// the view, or the loading window over it, wherever it is let go; on the panel and the credits'
+// links the menu still opens.
+const onView = ( e: Event ) => e.target === renderer.domElement || ( e.target instanceof Element && !! e.target.closest( '#loading' ) );
+let rightPressOnView = false;
+window.addEventListener( 'pointerdown', e => ( rightPressOnView = e.button === 2 && onView( e ) ), true );
+window.addEventListener( 'contextmenu', e => {
+
+	if ( rightPressOnView || onView( e ) ) e.preventDefault();
+	rightPressOnView = false;
+
+} );
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color( '#cfe3f2' );
 scene.add( new THREE.HemisphereLight( '#ffffff', '#8a8f7a', 2.2 ) );
