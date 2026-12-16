@@ -17,7 +17,7 @@ const santaHints = ( radarPlace: string ) => [
 	'サンタは必ず屋上のへりに座っています',
 	`${ radarPlace }のサンタレーダーで、方向と距離がわかります`,
 	'上空から探してみましょう',
-	'雪を積もらせると、赤い服が目立ちます',
+	'白い雪の中で、赤い服が目立ちます',
 ];
 
 const HALF = 0.5; // of the load: the first card turns here

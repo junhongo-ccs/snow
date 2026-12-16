@@ -39,10 +39,11 @@ import './style.css';
 // 渋谷 on a PC and in a Quest's browser, with an even layer of snow (M03) whose depth is set on
 // the panel's slider or with A / B in VR (M02). The page wires the parts together: what to load
 // is M01's (src/data), the snow and the scenario src/domain/snow, VR src/xr.
-//   ?snow=<cm>            the snow's depth, 0–300 (default 0); kept up to date as it changes
-//   ?fall=1               snow falling, harder the deeper the snow (default none); kept up to
-//                         date too (older links' ?fall=low|medium|high open with it falling)
-//   ?clear=1              the wide roadways cleared of snow, virtually (M06); kept up to date too
+//   ?snow=<cm>            the snow's depth, 0–300 (default 300); kept up to date as it changes
+//   ?fall=1|0             snow falling, harder the deeper the snow (default 1); kept up to date too
+//                         (older links' ?fall=low|medium|high open with it falling)
+//   ?clear=1|0            the wide roadways cleared of snow, virtually (M06; default 1); kept up to
+//                         date too
 //   ?snowMethod=lift|layer how the snow is drawn (snow-surface.ts; Gate G2 compares the two)
 //   ?view=o,x,y,z,tx,ty,tz  the view from above: camera and the point it looks at (scene meters)
 //   ?view=s,x,z,yaw,pitch   the view from the street: where, and which way (degrees)
@@ -172,11 +173,14 @@ function startOver() {
 
 // ─── the scenario (M02) ─────────────────────────────────────────────────────
 // The slider and the Quest's buttons set the depth here; the snow follows it smoothly. The page
-// opens with the URL's depth already in place, not rising to it.
+// opens with the URL's depth already in place, not rising to it; without one, as 豪雪 from the
+// first look: the deepest snow, falling, the wide roads cleared (the user, 2026-12-16).
+const START = { snow: '300', fall: '1', clear: '1' };
+const asked = ( name: keyof typeof START ) => params.get( name ) ?? START[ name ];
 const store = createScenarioStore( {
-	snowDepthCm: Number( params.get( 'snow' ) ) || 0,
-	snowing: ! [ null, '', '0', 'off' ].includes( params.get( 'fall' ) ),
-	clearance: params.get( 'clear' ) === '1',
+	snowDepthCm: Number( asked( 'snow' ) ) || 0,
+	snowing: ! [ '', '0', 'off' ].includes( asked( 'fall' ) ),
+	clearance: asked( 'clear' ) === '1',
 } );
 snow.jumpToDepthMeters( store.get().snowDepthCm / 100 );
 store.subscribe( ( s, previous ) => {
@@ -192,16 +196,13 @@ store.subscribe( s => {
 
 } );
 // The URL says the depth, so a link or a reload opens the same scenario (spec F06: conditions
-// that can be reproduced).
+// that can be reproduced). All of it, off too: what is left out opens as START.
 store.subscribe( s => {
 
 	const url = new URL( location.href );
-	if ( s.snowDepthCm ) url.searchParams.set( 'snow', String( s.snowDepthCm ) );
-	else url.searchParams.delete( 'snow' );
-	if ( s.snowing ) url.searchParams.set( 'fall', '1' );
-	else url.searchParams.delete( 'fall' );
-	if ( s.clearance ) url.searchParams.set( 'clear', '1' );
-	else url.searchParams.delete( 'clear' );
+	url.searchParams.set( 'snow', String( s.snowDepthCm ) );
+	url.searchParams.set( 'fall', s.snowing ? '1' : '0' );
+	url.searchParams.set( 'clear', s.clearance ? '1' : '0' );
 	history.replaceState( null, '', url );
 
 } );
