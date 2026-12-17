@@ -26,6 +26,8 @@ const OTHERS = [
 	'煙突が\n見つからなくてね',
 	'帰りは山手線に\nしようかな',
 	'次は見つからないぞ',
+	'今年もがんばったね',
+	'高層マンションは\nいのちがけ',
 ];
 
 // Says the next message each time it is called.
