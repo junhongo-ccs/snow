@@ -102,7 +102,7 @@ export function createSantaGreeting( { scene, where, setPose, reducedMotion = ()
 
 	const show = createSantaShow( { scene } );
 	const voice = createSantaVoice();
-	const nextMessage = createSantaMessages();
+	const messageAt = createSantaMessages();
 	let shownFor = Infinity;
 	const sphere = new THREE.Sphere( new THREE.Vector3(), HIT_RADIUS );
 	const meet = new THREE.Vector3();
@@ -126,7 +126,7 @@ export function createSantaGreeting( { scene, where, setPose, reducedMotion = ()
 		if ( ! at ) return null;
 		const reduced = reducedMotion();
 		shownFor = 0;
-		paintBubble( canvas, nextMessage() );
+		paintBubble( canvas, messageAt( at.seat ) );
 		texture.needsUpdate = true;
 		show.play( { seat: at.seat, facing: at.facing, reduced } );
 		voice.play( { stars: ! reduced } );
